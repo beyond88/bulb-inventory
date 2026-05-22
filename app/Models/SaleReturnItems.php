@@ -20,7 +20,8 @@ class SaleReturnItems extends Model
      */
     public $fillable = [
         'sale_return_id', 'invoice_item_id', 'product_id', 'product_name',
-        'return_qty', 'return_price', 'return_sub_total', 'created_by', 'updated_by',
+        'return_qty', 'damage_qty', 'lost_qty',
+        'return_price', 'return_sub_total', 'created_by', 'updated_by',
     ];
 
     /**

@@ -607,7 +607,7 @@ return [
     'main_content' => "Thank you for choosing <b>:attribute</b>. To continue using our services please click this link to set your password.",
     'support_content' => "For support please call: +880 1301055093.",
 
-    'main_content_bn' => "ITclan BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।",
+    'main_content_bn' => "Trivon System BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।",
     'support_content_bn' => "সাপোর্টের জন্য কল করুন: +৮৮০ ১৩০১০৫৫০৯৩",
     'click_here' => 'এখানে ক্লিক করুন',
     'warehouse_details' => 'ওয়্যারহাউজ বিস্তারিত',

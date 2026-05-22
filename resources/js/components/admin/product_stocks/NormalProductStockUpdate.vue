@@ -59,7 +59,8 @@
                         type="number"
                         class="form-control"
                         :name="'warehouse_stock[' + index + '][quantity]'"
-                        v-model="item.quantity"
+                        v-model.number="item.quantity"
+                        @input="clampQty(item, 'quantity')"
                     />
                 </td>
                 <td>
@@ -182,6 +183,9 @@ export default {
         this.stock_alert_quantity = this.product.stock_alert_quantity
     },
     methods: {
+        clampQty(item, key) {
+            if (item[key] < 0) item[key] = 0;
+        },
         checkDuplicate(index, e) {
             let id = e.target.value;
             let is_duplicate = this.items.filter((item) => item.warehouse == id);

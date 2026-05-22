@@ -25,6 +25,11 @@ class ProductStockHistory extends Model
     const ACTION_FROM_PURCHASE_RETURN   = 'purchase_return';
     const ACTION_FROM_INVOICE           = 'invoice';
     const ACTION_FROM_INVOICE_RETURN    = 'invoice_return';
+    const ACTION_FROM_FREE_ITEM         = 'free_item';
+    const ACTION_FROM_TRANSFER_OUT      = 'transfer_out';
+    const ACTION_FROM_TRANSFER_IN       = 'transfer_in';
+    const ACTION_FROM_DAMAGE            = 'damage';
+    const ACTION_FROM_LOSS              = 'loss';
 
     public function product_stock()
     {

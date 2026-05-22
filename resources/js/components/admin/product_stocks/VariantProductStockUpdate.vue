@@ -84,9 +84,11 @@
                 {{ variation.name }}
                 <input
                   type="number"
+                  min="0"
                   class="form-control"
                   v-model.number="item.quantity[variation.id]"
                   :name="`warehouse_stock[${index}][quantity][${variation.id}]`"
+                  @input="clampVariantQty(item, variation.id)"
                 />
               </td>
             </tr>
@@ -233,6 +235,9 @@ export default {
     }
   },
   methods: {
+    clampVariantQty(item, varId) {
+      if (item.quantity[varId] < 0) item.quantity[varId] = 0;
+    },
     addItem() {
       const stockObj = { stock: {}, quantity: {}, price: {}, customer_buying_price: {},manage_stock:{},backorders_allowed:{} };
       this.product.variations.forEach(v => {

@@ -242,4 +242,19 @@ class Product extends Model
     {
         return $this->hasMany(Variation::class);
     }
+
+    public function carton()
+    {
+        return $this->hasOne(ProductCarton::class, 'product_id');
+    }
+
+    public function subProducts()
+    {
+        return $this->belongsToMany(
+            Product::class,
+            'product_relations',
+            'parent_product_id',
+            'related_product_id'
+        )->using(ProductRelation::class)->withPivot('quantity')->withTimestamps();
+    }
 }

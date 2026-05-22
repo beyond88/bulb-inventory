@@ -11,7 +11,7 @@ return [
     'verify'                          => 'Verify',
     'unverified'                          => 'Unverified',
     'your_account_is_not_verified'      => 'Your account is not verified or inactive, please contact with admin',
-     'transaction_history' => 'Transaction History',
+    'transaction_history' => 'Transaction History',
     'stock_out_report'                  => 'Stock Out Report',
     'stock_out_list'                    => 'Stock Out List',
     'out_of_stock'                      => 'Out of Stock',
@@ -696,7 +696,7 @@ return [
     'main_content'    => "Thank you for choosing <b>:attribute</b>. To continue using our services please click this link to set your password.",
     'support_content' => "For support please call: +880 1301055093.",
 
-    'main_content_bn'        => "ITclan BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।",
+    'main_content_bn'        => "Trivon System BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।",
     'support_content_bn'     => "সাপোর্টের জন্য কল করুন: +৮৮০ ১৩০১০৫৫০৯৩",
     'click_here'             => 'Click Here',
     'warehouse_details'      => 'WareHouse Details',
@@ -980,7 +980,7 @@ return [
     'enter_account_number'              => 'Enter account number',
     'enter_bank_name'                   => 'Enter bank name',
     'enter_branch_name'                 => 'Enter branch name',
-    
+
     // LC Management
     'lc_management'                     => 'LC Management',
     'lcs'                               => 'LCs',

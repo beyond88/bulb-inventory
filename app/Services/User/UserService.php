@@ -39,88 +39,88 @@ class UserService extends BaseService
      */
     public function createOrUpdate(array $data, $id = null)
     {
-//        try {
-            if ($id) {
-                // Update
-                $user = $this->get($id);
+        //        try {
+        if ($id) {
+            // Update
+            $user = $this->get($id);
 
-                // Password
-                if (isset($data['password']) && $data['password']) {
-                    $user->password = Hash::make($data['password']);
+            // Password
+            if (isset($data['password']) && $data['password']) {
+                $user->password = Hash::make($data['password']);
+            }
+
+            // Avatar
+            if (isset($data['avatar']) && $data['avatar'] != null) {
+                logger($data['avatar']);
+                if (strpos($data['avatar'], 'base64') !== false) {
+                    $user->avatar = $this->fileUploadService->uploadBase64($data['avatar'], User::FILE_STORE_PATH, $user->avatar);
+                } else {
+                    // logger($data['avatar']);
+                    // logger(gettype($data['avatar']));
+                    $user->avatar = $this->uploadFile($data['avatar'], $user->avatar);
                 }
+            }
 
-                // Avatar
-                if (isset($data['avatar']) && $data['avatar'] != null) {
-                    logger($data['avatar']);
-                    if (strpos($data['avatar'], 'base64') !== false) {
-                        $user->avatar = $this->fileUploadService->uploadBase64($data['avatar'], User::FILE_STORE_PATH, $user->avatar);
-                    } else {
-                        // logger($data['avatar']);
-                        // logger(gettype($data['avatar']));
-                        $user->avatar = $this->uploadFile($data['avatar'], $user->avatar);
-                    }
+            $user->name = $data['name'];
+            $user->email = $data['email'];
+            $user->phone = $data['phone'] ?? $user->phone;
+            $user->status = $data['status'];
+
+            // Update user
+            $user->save();
+
+            if ($user) {
+                $userWarehouses = UserWarehouse::where('user_id', $id)->get();
+                foreach ($userWarehouses as $userWarehouse) {
+                    $userWarehouse->delete();
                 }
-
-                $user->name = $data['name'];
-                $user->email = $data['email'];
-                $user->phone = $data['phone'] ?? $user->phone;
-                $user->status = $data['status'];
-
-                // Update user
-                $user->save();
-
-                if ($user) {
-                    $userWarehouses = UserWarehouse::where('user_id', $id)->get();
-                    foreach ($userWarehouses as $userWarehouse) {
-                        $userWarehouse->delete();
-                    }
-                    if (isset($data['warehouses']) && $data['warehouses'] != null && count($data['warehouses']) > 0){
-                        foreach ($data['warehouses'] as $warehouse) {
-                            $userWarehouse = new UserWarehouse();
-                            $userWarehouse->user_id = $id;
-                            $userWarehouse->warehouse_id = $warehouse;
-                            $userWarehouse->save();
-                        }
-                    }
-                }
-                // Give user role
-                return $user->syncRoles(intval($data['role']));
-            } else {
-                // Create
-                $data['password'] = Hash::make($data['password']);
-                if (isset($data['avatar']) && $data['avatar'] != null) {
-                    if (strpos($data['avatar'], 'base64') !== false) {
-                        $data['avatar'] = $this->fileUploadService->uploadBase64($data['avatar'], User::FILE_STORE_PATH);
-                    } else {
-                        $data['avatar'] = $this->uploadFile($data['avatar']);
-                    }
-
-                    //
-                    //                $file = $this->uploadFile($data['avatar']);
-                    //                $data['avatar'] = $file;
-                }
-                // dd($data['avatar']);
-
-                // Store user
-                $user = $this->model::create($data);
-                if ($user && isset($data['warehouses']) && $data['warehouses'] != null && count($data['warehouses']) > 0) {
-                    // Store user warehouses
+                if (isset($data['warehouses']) && $data['warehouses'] != null && count($data['warehouses']) > 0) {
                     foreach ($data['warehouses'] as $warehouse) {
                         $userWarehouse = new UserWarehouse();
-                        $userWarehouse->user_id = $user->id;
+                        $userWarehouse->user_id = $id;
                         $userWarehouse->warehouse_id = $warehouse;
                         $userWarehouse->save();
                     }
                 }
-
-//                $this->sendUserNotification($data);
-
-                // Give user role
-                return $user->syncRoles(intval($data['role']));
             }
-//        } catch (Throwable $e) {
-//            Log::info($e->getMessage());
-//        }
+            // Give user role
+            return $user->syncRoles(intval($data['role']));
+        } else {
+            // Create
+            $data['password'] = Hash::make($data['password']);
+            if (isset($data['avatar']) && $data['avatar'] != null) {
+                if (strpos($data['avatar'], 'base64') !== false) {
+                    $data['avatar'] = $this->fileUploadService->uploadBase64($data['avatar'], User::FILE_STORE_PATH);
+                } else {
+                    $data['avatar'] = $this->uploadFile($data['avatar']);
+                }
+
+                //
+                //                $file = $this->uploadFile($data['avatar']);
+                //                $data['avatar'] = $file;
+            }
+            // dd($data['avatar']);
+
+            // Store user
+            $user = $this->model::create($data);
+            if ($user && isset($data['warehouses']) && $data['warehouses'] != null && count($data['warehouses']) > 0) {
+                // Store user warehouses
+                foreach ($data['warehouses'] as $warehouse) {
+                    $userWarehouse = new UserWarehouse();
+                    $userWarehouse->user_id = $user->id;
+                    $userWarehouse->warehouse_id = $warehouse;
+                    $userWarehouse->save();
+                }
+            }
+
+            //                $this->sendUserNotification($data);
+
+            // Give user role
+            return $user->syncRoles(intval($data['role']));
+        }
+        //        } catch (Throwable $e) {
+        //            Log::info($e->getMessage());
+        //        }
     }
 
     public function sendUserNotification($data)
@@ -128,7 +128,7 @@ class UserService extends BaseService
         try {
 
             $appName = (config('site_title') ?? config('app.name'));
-            $itclan = "<a href='https://www.itclanbd.com/'>ITclan BD</a>";
+            $itclan = "<a href='https://www.itclanbd.com/'>Trivon System BD</a>";
             $reset_url = route('admin.auth.reset-password') . '?email=' . $data['email'] . '&token=' . config('app.key');
             $content = [
 

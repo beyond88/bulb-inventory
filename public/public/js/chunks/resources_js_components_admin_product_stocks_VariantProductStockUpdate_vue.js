@@ -55,6 +55,9 @@ function _defineProperty(obj, key, value) { if (key in obj) { Object.definePrope
     }
   },
   methods: {
+    clampVariantQty: function clampVariantQty(item, varId) {
+      if (item.quantity[varId] < 0) item.quantity[varId] = 0;
+    },
     addItem: function addItem() {
       var stockObj = {
         stock: {},
@@ -269,16 +272,19 @@ var render = function render() {
         staticClass: "form-control",
         attrs: {
           type: "number",
+          min: "0",
           name: "warehouse_stock[".concat(index, "][quantity][").concat(variation.id, "]")
         },
         domProps: {
           value: item.quantity[variation.id]
         },
         on: {
-          input: function input($event) {
+          input: [function ($event) {
             if ($event.target.composing) return;
             _vm.$set(item.quantity, variation.id, _vm._n($event.target.value));
-          },
+          }, function ($event) {
+            return _vm.clampVariantQty(item, variation.id);
+          }],
           blur: function blur($event) {
             return _vm.$forceUpdate();
           }

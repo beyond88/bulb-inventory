@@ -816,7 +816,7 @@
                                     <td valign="top" class="footerContent"
                                         style="padding-top:30px; padding-bottom:30px;" mc:edit="footer_content02">
                                         © 2016 - 2022 All Right Reserved | Design & Developed by <a
-                                            href="https://itclanbd.com">ITClan BD</a>
+                                            href="https://trivonsystems.com/">Trivon Systems</a>
                                     </td>
                                     <td valign="top" class="footerContent"
                                         style="padding-top:30px; padding-bottom:30px;text-align: right;"

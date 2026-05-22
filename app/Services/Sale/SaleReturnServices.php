@@ -124,7 +124,10 @@ class SaleReturnServices extends BaseService
         $items = [];
 
         foreach ($request->return_qty as $key => $return_qty) {
-            if ($return_qty) {
+            $damageQty = (int) ($request->damage_qty[$key] ?? 0);
+            $lostQty   = (int) ($request->lost_qty[$key]   ?? 0);
+
+            if ($return_qty || $damageQty || $lostQty) {
                 $items[] = [
                     'invoice_items_id' => $request->invoice_details_id[$key],
                     'product_id' => $request->product_id[$key],
@@ -135,6 +138,8 @@ class SaleReturnServices extends BaseService
                     'discount' => $request->discount[$key],
                     'discount_type' => $request->discount_type[$key],
                     'return_qty' => $return_qty,
+                    'damage_qty' => $damageQty,
+                    'lost_qty'   => $lostQty,
                     'return_price' => $request->return_price[$key],
                     'return_sub_total' => $request->return_sub_total[$key],
                 ];
@@ -154,18 +159,23 @@ class SaleReturnServices extends BaseService
     {
         $items_for_table = [];
         foreach ($request->return_qty as $key => $return_qty) {
-            if ($return_qty) {
+            $damageQty = (int) ($request->damage_qty[$key] ?? 0);
+            $lostQty   = (int) ($request->lost_qty[$key]   ?? 0);
+
+            if ($return_qty || $damageQty || $lostQty) {
                 $items_for_table[] = [
-                    'sale_return_id' => $this->model->id,
+                    'sale_return_id'  => $this->model->id,
                     'invoice_item_id' => $request->invoice_details_id[$key],
-                    'product_id' => $request->product_id[$key],
-                    'product_stock_id' => $request->product_stock_id[$key],
-                    'product_name' => $request->product_name[$key],
-                    'return_qty' => $return_qty,
-                    'return_price' => $request->return_price[$key],
-                    'return_sub_total' => $request->return_sub_total[$key],
-                    'created_by' => auth()->id(),
-                    'updated_by' => auth()->id(),
+                    'product_id'      => $request->product_id[$key],
+                    'product_stock_id'=> $request->product_stock_id[$key],
+                    'product_name'    => $request->product_name[$key],
+                    'return_qty'      => $return_qty,
+                    'damage_qty'      => $damageQty,
+                    'lost_qty'        => $lostQty,
+                    'return_price'    => $request->return_price[$key],
+                    'return_sub_total'=> $request->return_sub_total[$key],
+                    'created_by'      => auth()->id(),
+                    'updated_by'      => auth()->id(),
                 ];
             }
         }
@@ -190,6 +200,51 @@ class SaleReturnServices extends BaseService
 
         if (isset($request->product_stock_id) && is_array($request->product_stock_id)) {
             foreach ($request->product_stock_id as $key => $product_stock_id) {
+
+                // ── Damage audit log (no stock quantity change) ───────────
+                $damageQty = (int) ($request->damage_qty[$key] ?? 0);
+                if ($damageQty > 0) {
+                    $dmgStock = $this->productStock->newQuery()
+                        ->where('id', $product_stock_id)
+                        ->first();
+                    if ($dmgStock) {
+                        $this->productStockHistoryCreate(
+                            $dmgStock->id,
+                            $w_id,
+                            $request->product_id[$key],
+                            SaleReturn::class,
+                            $id,
+                            $damageQty,
+                            ProductStockHistory::TYPE_OUT,
+                            ProductStockHistory::ACTION_FROM_DAMAGE,
+                            false,
+                            'Damaged — Sale Return #' . $id
+                        );
+                    }
+                }
+
+                // ── Loss audit log (no stock quantity change) ─────────────
+                $lostQty = (int) ($request->lost_qty[$key] ?? 0);
+                if ($lostQty > 0) {
+                    $lostStock = $this->productStock->newQuery()
+                        ->where('id', $product_stock_id)
+                        ->first();
+                    if ($lostStock) {
+                        $this->productStockHistoryCreate(
+                            $lostStock->id,
+                            $w_id,
+                            $request->product_id[$key],
+                            SaleReturn::class,
+                            $id,
+                            $lostQty,
+                            ProductStockHistory::TYPE_OUT,
+                            ProductStockHistory::ACTION_FROM_LOSS,
+                            false,
+                            'Lost/Unaccounted — Sale Return #' . $id
+                        );
+                    }
+                }
+
                 if ($request->return_qty[$key]) {
                     $stock = $this->getStock($product_stock_id, $w_id);
                     if ($stock && $stock->warehouse_id == $w_id) {

@@ -55619,8 +55619,8 @@ CREATE TABLE `ic_warehouses` (
 --
 
 INSERT INTO `ic_warehouses` (`id`, `name`, `email`, `phone`, `company_name`, `address_1`, `address_2`, `priority`, `is_default`, `status`, `created_by`, `updated_by`, `created_at`, `updated_at`, `barcode`, `barcode_image`) VALUES
-(1, 'Warehouse 1', 'warehouse1@gmail.com', '+18234234234', 'ITclan BD', '1221 Bottom Lane Buffalo, NY 14220', NULL, 1, 1, 'active', 1, 1, '2021-08-17 16:25:02', '2021-11-21 14:21:43', NULL, NULL),
-(3, 'Warehouse 2', 'warehouse2@gmail.com', '+1 786-515-5581', 'ITclan BD', '4361 Rinehart Road West Palm Beach, FL 33401', '4361 Rinehart Road West Palm Beach, FL 33401', 3, 0, 'inactive', 1, 1, '2021-08-17 18:47:28', '2023-11-23 06:34:51', NULL, NULL),
+(1, 'Warehouse 1', 'warehouse1@gmail.com', '+18234234234', 'Trivon System BD', '1221 Bottom Lane Buffalo, NY 14220', NULL, 1, 1, 'active', 1, 1, '2021-08-17 16:25:02', '2021-11-21 14:21:43', NULL, NULL),
+(3, 'Warehouse 2', 'warehouse2@gmail.com', '+1 786-515-5581', 'Trivon System BD', '4361 Rinehart Road West Palm Beach, FL 33401', '4361 Rinehart Road West Palm Beach, FL 33401', 3, 0, 'inactive', 1, 1, '2021-08-17 18:47:28', '2023-11-23 06:34:51', NULL, NULL),
 (4, 'Warehouse 3', 'warehouse@gmail.com', '+11859033425', 'itclanbd', 'dhaka,bangladesh', 'dhaka,bangladesh', 3, 0, 'inactive', 1, 1, '2022-12-26 10:08:29', '2022-12-26 10:09:20', NULL, NULL),
 (5, 'Ss', 'zahidhassanshaikot@gmail.com', '+8801985986986', NULL, NULL, NULL, 1, 0, 'active', 1, 1, '2024-08-28 06:05:59', '2024-08-28 06:43:44', '1724826195', '172482619517248274248079.png');
 

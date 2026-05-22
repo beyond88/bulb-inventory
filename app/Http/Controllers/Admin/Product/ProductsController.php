@@ -239,8 +239,8 @@ private function createVariantStock($productId, $warehouseId)
     {
 
         $product = $this->productService->get($id);
-        // dd($product);
         if (!$product) abort(404);
+        $product->load('subProducts', 'carton.cartonProduct');
 
         $categories = $this->productCategoryService->getActiveData(null,'subCategory')->where('parent_id', null);
         $brands = $this->brandService->getActiveData();
@@ -514,8 +514,8 @@ private function createVariantStock($productId, $warehouseId)
      */
     public function productSearchByNameSku($q)
     {
-        /*$select = ['id', 'sku', 'name', 'price', 'warehouseStockQty'];*/
-        $products = $this->productService->getProductByNameSku($q, '*', ['warehouseStockQty']);
+        $exclude = request()->query('exclude') ? (int) request()->query('exclude') : null;
+        $products = $this->productService->getProductByNameSku($q, '*', ['warehouseStockQty'], $exclude);
 
         return response()->json([
             'success' => true,

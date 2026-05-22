@@ -1,390 +1,259 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <title>{{ __('custom.pdf') }}</title>
+    <meta charset="UTF-8">
+    <title>Invoice #{{ make8digits($data->id) }}</title>
     <style>
-        .ic-table-money-relatad {
-            padding: 8px 8px;
-            color: #000;
-            border-bottom: 1px solid #EBEBEB;
-            text-align: right;
-            white-space: nowrap;
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: DejaVu Sans, sans-serif; font-size:11px; color:#000; }
+        .text-center { text-align:center; }
+        .text-right  { text-align:right; }
+        .text-left   { text-align:left; }
+        .font-bold   { font-weight:bold; }
+
+        /* Header */
+        .company-name { font-size:22px; font-style:italic; font-weight:bold; text-align:center; margin-bottom:2px; }
+        .company-addr { font-size:10px; text-align:center; margin-bottom:2px; }
+        .doc-title    { font-size:12px; text-align:center; text-decoration:underline; font-style:italic; margin-bottom:2px; }
+        .doc-sub      { font-size:10px; text-align:center; margin-bottom:6px; }
+
+        /* Info table */
+        .info-table   { width:100%; margin-bottom:8px; }
+        .info-table td { padding:2px 4px; font-size:10px; vertical-align:top; }
+        .customer-block { width:55%; }
+        .invoice-meta   { width:45%; text-align:right; }
+        .meta-box { border:1px solid #000; padding:2px 8px; display:inline-block; min-width:80px; text-align:right; }
+
+        /* Items table */
+        .items-table { width:100%; border-collapse:collapse; margin-bottom:6px; font-size:10px; }
+        .items-table th {
+            border:1px solid #000; padding:4px 5px; text-align:center;
+            background:#f5f5f5; font-weight:bold; font-size:10px;
         }
+        .items-table td { border:1px solid #ccc; padding:3px 5px; }
+        .items-table td.right { text-align:right; }
+        .items-table td.center { text-align:center; }
+        .free-row { background:#fffde7; }
+        .free-badge { font-size:8px; font-weight:bold; color:#e65100; }
 
-        .ic-table-money-relatad.text-right {
-            text-align: right;
-        }
+        /* Summary */
+        .summary-table { width:100%; border-collapse:collapse; margin-bottom:8px; }
+        .summary-table td { padding:3px 6px; font-size:11px; }
+        .summary-row td { border-top:1px solid #ddd; }
+        .total-row td { border-top:2px solid #000; font-weight:bold; font-size:12px; }
 
-        .ic-table-money-relatad.text-right.ic-table-font-big {
-            font-size: 25px;
-        }
+        /* Right-side financial summary */
+        .finance-wrap { width:100%; }
+        .finance-left  { width:55%; vertical-align:top; }
+        .finance-right { width:45%; vertical-align:top; }
 
-        .ic-table-td-style {
-            padding: 8px 8px;
-            border-bottom: 1px solid #EBEBEB;
+        .finance-box { border:1px solid #ccc; border-collapse:collapse; width:100%; font-size:11px; }
+        .finance-box td { padding:3px 8px; }
+        .finance-box .label { text-align:right; width:60%; }
+        .finance-box .value { text-align:right; border-left:1px solid #ccc; min-width:80px; font-weight:bold; }
+        .finance-divider { border-top:1px solid #ccc; }
 
-        }
+        /* Category breakdown */
+        .cat-table { border-collapse:collapse; width:100%; font-size:10px; margin-top:6px; }
+        .cat-table td { padding:2px 8px; }
+        .cat-table .cat-label { text-align:right; }
+        .cat-table .cat-value { text-align:right; border-left:1px solid #ccc; min-width:80px; }
+        .cat-total td { border-top:1px solid #000; font-weight:bold; }
 
-        .ic-table-th {
-            text-align: left;
-            padding: 8px 8px;
-            border-bottom: 1px solid #EBEBEB;
+        /* Footer notes */
+        .footer-note { border:1px solid #ccc; padding:4px 8px; font-size:9px; margin-top:4px; }
 
-            font-size: 13px;
-        }
-
-        .ic-table-th.ic-table-th-text-right {
-            text-align: right;
-        }
-
-        .ic-table-th.ic-table-th-text-center {
-            text-align: center;
-        }
-
-        .ic-table-fixed-layout {
-            table-layout: fixed;
-        }
-
-        .ic-table-tr-td-text {
-            color: #8C8D8E;
-            margin: 0
-        }
-
-        .ic-invoice-table-heads {
-            padding-bottom: 10px;
-            padding-top: 10px;
-        }
-
-        .ic-table-td {
-            text-align: left;
-        }
-
-        .ic-table-td-right {
-            text-align: right;
-        }
-
-        .ic-table-text-right {
-            padding: 2px;
-            color: #000;
-            text-align: right;
-        }
-
-        .ic-table-inner-td {
-            padding: 2px;
-            color: #000;
-            margin-bottom: 0;
-        }
-
-        .ic-top-table-heads {
-            border-bottom: 1px solid #EBEBEB;
-            padding-bottom: 10px;
-        }
-
-        .ic-table-app-name {
-            text-align: left;
-            font-size: 25px;
-            color: #606770;
-        }
-
-        .text-right {
-            text-align: right
-        }
-
-        /* report pdf */
-        .ic-main-table {
-            width: 100%;
-        }
-
-        .ic-table-td {
-            padding: 5px;
-            font-size: 14px;
-        }
-
-        .ic-custom-date {
-            width: 15%;
-        }
-
-        .ic-custom-title {
-            width: 25%;
-        }
-
-        .show-on-print {
-            display: block !important;
-            position: fixed;
-            bottom: 0;
-            left: 50%;
-            transform: translateX(-50%);
-        }
-
+        .show-on-print { display:block; position:fixed; bottom:0; left:50%; transform:translateX(-50%); }
     </style>
 </head>
-
 <body>
 
-<table cellpadding="0" cellspacing="0" border="0" width="100%" class="ic-top-table-heads">
+@php
+    /* ── Category totals ────────────────────────────── */
+    $categoryTotals = [];
+    foreach ($data->items as $item) {
+        if ($item->is_free) continue;
+        $catName = $item->product?->category?->name ?? 'Others';
+        $categoryTotals[$catName] = ($categoryTotals[$catName] ?? 0) + (float)$item->sub_total;
+    }
+
+    /* ── Customer & balance ─────────────────────────── */
+    $customer       = $data->customerInfo;
+    $balancePaid    = $data->payments->where('payment_type', 'balance')->sum('amount');
+    $due            = max(0, $data->total - $data->total_paid);
+    $preBalance     = $customer ? (float)($customer->opening_balance) + (float)$balancePaid + (float)$due : null;
+
+    /* ── Customer display name ──────────────────────── */
+    $billingName    = $data->billing_info['name'] ?? null;
+    $customerName   = $billingName ?: ($customer?->full_name ?? __('custom.walk_in_customer'));
+    $customerPhone  = $data->billing_info['phone'] ?? $customer?->phone ?? '';
+    $customerAddr   = $data->billing_info['address_line_1'] ?? $customer?->address_line_1 ?? '';
+@endphp
+
+{{-- ── HEADER ─────────────────────────────────────────────────── --}}
+<div class="company-name">{{ config('site_title') ?? config('app.name') }}</div>
+@if(config('store_address'))
+<div class="company-addr">{{ config('store_address') }}</div>
+@endif
+<div class="doc-title">Delivery Challan with Invoice</div>
+@if(config('store_mobile') || config('store_website'))
+<div class="doc-sub">
+    @if(config('store_mobile')) Mob. : {{ config('store_mobile') }} @endif
+    @if(config('store_website')) &nbsp;|&nbsp; {{ config('store_website') }} @endif
+</div>
+@endif
+
+{{-- ── CUSTOMER + DATE BLOCK ───────────────────────────────────── --}}
+<table class="info-table">
     <tr>
-        <td style="padding-bottom: 10px;">
-            @if(config('is_logo_show_in_invoice') == 'yes')
-                <img src="{{ site_logo() }}" class="ic-logo-height" width="100" alt="logo">
-                {{--                        <p class="ic-table-app-name">{{ Config::get('app.name', 'Laravel') }}</p>--}}
+        <td class="customer-block">
+            <div style="font-size:11px;">
+                <strong>{{ $customerName }}</strong><br>
+                @if($customerAddr) {{ $customerAddr }}<br> @endif
+                @if($customerPhone) Mobile : {{ $customerPhone }} @endif
+            </div>
+        </td>
+        <td class="invoice-meta">
+            <table style="margin-left:auto; border-collapse:collapse;">
+                <tr>
+                    <td style="padding:2px 6px; text-align:right;">Date :</td>
+                    <td><span class="meta-box">{{ \Carbon\Carbon::parse($data->date)->format('d-m-y') }}</span></td>
+                </tr>
+                <tr>
+                    <td style="padding:2px 6px; text-align:right;">SI No :</td>
+                    <td><span class="meta-box" style="font-weight:bold; font-size:13px;">{{ make8digits($data->id) }}</span></td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+{{-- ── ITEMS TABLE ─────────────────────────────────────────────── --}}
+<table class="items-table">
+    <thead>
+        <tr>
+            <th style="width:8%;">CODE</th>
+            <th style="width:28%; text-align:left;">Name of the Item</th>
+            <th style="width:5%;">Ctr</th>
+            <th style="width:5%;">Pc</th>
+            <th style="width:6%;">Total</th>
+            <th style="width:6%;">Free</th>
+            <th style="width:10%;">Price</th>
+            <th style="width:12%; text-align:right;">Total</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach ($data->items as $index => $item)
+        @php
+            $code    = $item->product?->parts_no ?: ($item->sku ?? '—');
+            $carton  = $item->product?->carton;
+            $qpc     = $carton ? (int)$carton->qty_per_carton : 0;
+            $ctr     = ($qpc > 0) ? floor($item->quantity / $qpc) : '';
+            $pc      = ($qpc > 0) ? $qpc : $item->quantity;
+            $total   = $item->quantity;
+        @endphp
+        <tr @if($item->is_free) class="free-row" @endif>
+            <td class="center">{{ $code }}</td>
+            <td>
+                {{ $item->product_name }}
+                @if($item->is_free) <span class="free-badge">[FREE]</span> @endif
+                @if($item->product?->is_variant && isset($item->productStock))
+                    <small>({{ optional($item->productStock->variation)->name ?? '' }})</small>
+                @endif
+            </td>
+            <td class="center">{{ $ctr }}</td>
+            <td class="center">{{ $pc }}</td>
+            <td class="center">{{ $total }}</td>
+            <td class="center">@if($item->is_free){{ $item->quantity }}@endif</td>
+            <td class="right">@if(!$item->is_free){{ make2decimal($item->price) }}@endif</td>
+            <td class="right">@if(!$item->is_free){{ make2decimal($item->sub_total) }}@endif</td>
+        </tr>
+    @endforeach
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="7" style="border:1px solid #ccc; text-align:right; padding:4px 8px; font-weight:bold;">Total</td>
+            <td style="border:1px solid #ccc; text-align:right; padding:4px 8px; font-weight:bold;">{{ make2decimal($data->total) }}</td>
+        </tr>
+    </tfoot>
+</table>
+
+{{-- ── FINANCIAL SUMMARY + CATEGORY BREAKDOWN ─────────────────── --}}
+<table style="width:100%; margin-top:6px;">
+    <tr>
+        {{-- Left: notes / signature area --}}
+        <td style="width:52%; vertical-align:top; padding-right:10px;">
+            @if($data->notes)
+            <div style="font-size:9px; color:#555; margin-top:4px;">
+                {!! nl2br(e($data->notes)) !!}
+            </div>
             @endif
         </td>
-        <td style="text-align:right;padding-bottom: 10px;">
-            <h5 style="margin:0;text-transform: uppercase;letter-spacing: 3px;">{{ config('store_name') }}</h5>
-            <p style="margin:0;max-width: 175px;white-space: break-spaces;font-size: 14px;letter-spacing: 2px;text-transform: uppercase;margin-left: auto">{{config('store_address')}}</p>
-            <p style="margin:0;text-transform: uppercase;font-size: 14px;letter-spacing: 2px">VAT:{{config('tin')}}</p>
-        </td>
-    </tr>
-</table>
 
-<table cellpadding="0" cellspacing="0" border="0" width="100%" class="ic-invoice-table-heads">
-    <tr>
-        <td class="ic-table-td" style="vertical-align: top;">
-            <table cellpadding="0" cellspacing="0" border="0" width="100%">
+        {{-- Right: Payment / Pre. Balance / Net Balance --}}
+        <td style="width:48%; vertical-align:top;">
+            <table style="width:100%; border-collapse:collapse; font-size:11px;">
                 <tr>
-                    <td class="ic-table-inner-td">
-                        <P class="ic-table-inner-td"><b>{{ __('custom.billed_to') }}:</b></P>
-                        @if($data->billing_info['name'])
-                            <p class="ic-table-tr-td-text"> {{ $data->billing_info['name'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->billing_info['email'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->billing_info['phone_number'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->billing_info['address_line_1'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->billing_info['address_line_2'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">
-                                {{ $data->billing_info['zip'] ? $data->billing_info['zip'] . ',1 ' : '' }}
-                                {{ $data->billing_info['city'] ? $data->billing_info['city'] . ',2 ' : '' }}
-                                {{ $data->billing_info['state'] ? $data->billing_info['state'] . ',3 ' : '' }}
-                                {{ $data->billing_info['country'] ?? '' }}
-                            </p>
-                        @else
-                            @if($data->customer_id != null && $data->customer_id != "")
-                                <p class="ic-table-tr-td-text">{{ @$data->customerInfo['full_name'] ?? '' }}</p>
-                                <p class="ic-table-tr-td-text">{{ @$data->customerInfo['email'] ?? '' }}</p>
-                                <p class="ic-table-tr-td-text">{{ @$data->customerInfo['phone'] ?? '' }}</p>
-                                <p class="ic-table-tr-td-text">
-                                    {{ $data->customerInfo['address_line_1'] ? $data->customerInfo['address_line_1'] . ',4 ' : '' }}
-                                    {{ $data->customerInfo['address_line_2'] ? $data->customerInfo['address_line_2'] . '5' : '' }}
-                                </p>
-                                <p class="ic-table-tr-td-text">
-                                    {{ $data->customerInfo['zipcode'] ? $data->customerInfo['zipcode'] . ', ' : '' }}
-                                    {{ optional($data->customerInfo->systemCity)->name ? optional($data->customerInfo->systemCity)->name . ',6 ' : '' }}
-                                    {{ optional($data->customerInfo->systemState)->name ? optional($data->customerInfo->systemState)->name . ',7 ' : '' }}
-                                    {{ optional($data->customerInfo->systemCountry)->name ? optional($data->customerInfo->systemCountry)->name . ',8 ' : '' }}
-                                </p>
-                            @else
-                                <p class="ic-table-tr-td-text">{{ __('custom.walk_in_customer') }}</p>
-                            @endif
-                        @endif
-                    </td>
-                </tr>
-            </table>
-        </td>
-        
-        <td class="ic-table-td" style="vertical-align: top;">
-            <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                    <td class="ic-table-inner-td">
-                        <P class="ic-table-inner-td"><b>{{ __('custom.shipped_to') }}:</b></P>
-                        @if($data->shipping_info['name'])
-                            <p class="ic-table-tr-td-text">{{ $data->shipping_info['name'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->shipping_info['email'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->shipping_info['phone_number'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->shipping_info['address_line_1'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">{{ $data->shipping_info['address_line_2'] ?? '' }}</p>
-                            <p class="ic-table-tr-td-text">
-                                {{ $data->shipping_info['zip'] ? $data->shipping_info['zip'] . ', ' : '' }}
-                                {{ $data->shipping_info['city'] ? $data->shipping_info['city'] . ', ' : '' }}
-                                {{ $data->shipping_info['state'] ? $data->shipping_info['state'] . ', ' : '' }}
-                                {{ $data->shipping_info['country'] ?? '' }}
-                            </p>
-                        @else
-                            @if($data->customer_id != null && $data->customer_id != "")
-                                <p class="ic-table-tr-td-text">{{ @$data->customerInfo['full_name'] ?? '' }}</p>
-                                <p class="ic-table-tr-td-text">{{ @$data->customerInfo['email'] ?? '' }}</p>
-                                <p class="ic-table-tr-td-text">{{ @$data->customerInfo['phone'] ?? '' }}</p>
-                                <p class="ic-table-tr-td-text">
-                                    {{ $data->customerInfo['address_line_1'] ? $data->customerInfo['address_line_1'] . ', ' : '' }}
-                                    {{ $data->customerInfo['address_line_2'] ? $data->customerInfo['address_line_2'] : '' }}
-                                </p>
-                                <p class="ic-table-tr-td-text">
-                                    {{ $data->customerInfo['zipcode'] ? $data->customerInfo['zipcode'] . ', ' : '' }}
-                                    {{ optional($data->customerInfo->systemCity)->name ? optional($data->customerInfo->systemCity)->name . ', ' : '' }}
-                                    {{ optional($data->customerInfo->systemState)->name ? optional($data->customerInfo->systemState)->name . ', ' : '' }}
-                                    {{ optional($data->customerInfo->systemCountry)->name ? optional($data->customerInfo->systemCountry)->name . ', ' : '' }}
-                                </p>
-                            @else
-                                <p class="ic-table-tr-td-text">{{ __('custom.walk_in_customer') }}</p>
-                            @endif
-                        @endif
-                    </td>
-                </tr>
-            </table>
-        </td>
-        <td class="ic-table-td-right" valign="top" style="vertical-align: top;">
-            <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                    <td class="ic-table-text-right">
-                        <P class="ic-table-inner-td"><b>{{ __('custom.invoice') }}:</b></P>
-                        <p class="ic-table-tr-td-text">{{ __('custom.invoice_id') }} : {{ make8digits($data->id)
-                            }}</p>
-                        <p class="ic-table-tr-td-text">{{ __('custom.status') }}: {{
-    \App\Models\Invoice::INVOICE_ALL_STATUS[$data->status] }}</p>
-                        <p class="ic-table-tr-td-text">{{ __('custom.delivery_status') }}
-                            : {{ucfirst($data->delivery_status) }}</p>
-                        <p class="ic-table-tr-td-text">{{ __('custom.date') }}: {{ custom_date($data->date) }}</p>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-</table>
-<table cellpadding="0" cellspacing="0" border="0" width="100%" class="ic-invoice-table-heads">
-    <tr>
-    </tr>
-</table>
-<table cellpadding="0" cellspacing="0" border="0" width="100%" class="ic-invoice-table-heads">
-    <tr>
-        <td class="ic-table-td">
-            <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                    <td class="ic-table-inner-td"><b>{{ __('custom.summary') }}</b></td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-</table>
-<table cellpadding="0" cellspacing="0" border="0" width="100%" class="ic-invoice-table-heads">
-    <tr>
-        <td>
-            <table cellpadding="0" cellspacing="0" border="0" width="100%"
-                   style="border:1px solid #EBEBEB;">
-                <thead>
-                <tr>
-                    <th class="ic-table-th" width="5%"><strong>SL#</strong></th>
-                    <th class="ic-table-th" width="10%"><strong>Qty</strong></th>
-                    <th class="ic-table-th" width="25%"><strong>Product Name</strong></th>
-                    <th class="ic-table-th" width="10%"><strong>Brand</strong></th>
-                    <th class="ic-table-th" width="10%"><strong>Part No</strong></th>
-                    <th class="ic-table-th" width="10%"><strong>Model</strong></th>
-                    <th class="ic-table-th" width="10%"><strong>Unit Price</strong></th>
-                    <th class="ic-table-th" width="8%"><strong>D. %</strong></th>
-                    <th class="ic-table-th ic-table-th-text-right" width="12%"><strong>Total Price</strong></th>
-                </tr>
-                </thead>
-                <tbody>
-                @if (isset($data->items))
-                    @foreach ($data->items as $index => $item)
-                        <tr>
-                            <td class="ic-table-td-style">{{ $index + 1 }}</td>
-                            <td class="ic-table-td-style">
-                                {{ $item->quantity ?? '' }} {{ optional($item->product?->weight_unit)->name ?? '' }}
-                            </td>
-                            <td class="ic-table-td-style">
-                                {{ $item->product_name ?? '' }}
-                                @if(isset($item->product) && $item->product->is_variant != null && $item->product->is_variant == 1 && isset($item->productStock))
-                                    ({{optional(optional($item->productStock)->variation)->name ?? ''}})
-                                @endif
-                            </td>
-                            <td class="ic-table-td-style">{{ $item->product?->brand?->name ?? '' }}</td>
-                            <td class="ic-table-td-style">{{ $item->product?->parts_no ?? '' }}</td>
-                            <td class="ic-table-td-style">{{ $item->product?->model ?? '' }}</td>
-                            <td class="ic-table-td-style">
-                                {{ make2decimal($item->price) ?? '' }}
-                            </td>
-                            <td class="ic-table-td-style">
-                                {{ $item->discount ?? 0 }}@if($item->discount_type == \App\Models\Invoice::DISCOUNT_PERCENT)%@endif
-                            </td>
-                            <td class="ic-table-td-style" style="text-align:right">
-                                {{ make2decimal($item->sub_total) ?? '' }}
-                            </td>
-                        </tr>
-                    @endforeach
-                @endif
-                <tr>
-                    <td colspan="7" class="ic-table-money-relatad"></td>
-                    <td class="ic-table-money-relatad">{{ __('custom.discount') }}</td>
-                    <td class="ic-table-money-relatad text-right">
-                        {{ make2decimal($data->discount_amount) }}
-                    </td>
-                </tr>
-                @if($data->additional_charge_amount > 0)
-                    <tr>
-                        <td colspan="7" class="ic-table-money-relatad"></td>
-                        <td class="ic-table-money-relatad">{{ $data->additional_charge_name ?? __('custom.additional_charge') }}</td>
-                        <td class="ic-table-money-relatad text-right">
-                            {{ make2decimal($data->additional_charge_amount) }}
-                        </td>
-                    </tr>
-                @endif
-
-                <tr>
-                    <td colspan="7" class="ic-table-money-relatad"></td>
-                    <td class="ic-table-money-relatad">{{ __('custom.total') }}</td>
-                    <td class="ic-table-money-relatad text-right">
-                        {{ make2decimal($data->total) }}
-                    </td>
-                </tr>
-
-                <tr>
-                    <td colspan="7" class="ic-table-money-relatad"></td>
-                    <td class="ic-table-money-relatad">{{ __('custom.total_paid') }}</td>
-                    <td class="ic-table-money-relatad text-right">
+                    <td style="text-align:right; padding:3px 6px; width:55%;">Payment :</td>
+                    <td style="border:1px solid #000; text-align:right; padding:3px 8px; min-width:80px; font-weight:bold;">
                         {{ make2decimal($data->total_paid) }}
                     </td>
                 </tr>
-                @php
-                    $dueTotal = calculateDue($data->total, $data->total_paid);
-                @endphp
+                @if($preBalance !== null)
                 <tr>
-                    <td colspan="7" class="ic-table-money-relatad"></td>
-                    <td class="ic-table-money-relatad">{{ __('custom.total_due') }}</td>
-                    <td class="ic-table-money-relatad text-right">
-                        {{ make2decimal($dueTotal) }}
+                    <td style="text-align:right; padding:3px 6px;">Pre. Balance :</td>
+                    <td style="border:1px solid #000; text-align:right; padding:3px 8px; font-weight:bold;">
+                        @if($preBalance > 0)
+                            ({{ make2decimal($preBalance) }})
+                        @elseif($preBalance < 0)
+                            {{ make2decimal(abs($preBalance)) }}
+                        @else
+                            0.00
+                        @endif
                     </td>
                 </tr>
-                </tbody>
-
+                @endif
+                <tr>
+                    <td style="text-align:right; padding:3px 6px; font-weight:bold;">Net Balance :</td>
+                    <td style="border:1px solid #000; text-align:right; padding:3px 8px; font-weight:bold;">
+                        {{ make2decimal(calculateDue($data->total, $data->total_paid)) }}
+                    </td>
+                </tr>
             </table>
+
+            {{-- Category breakdown — same style as Payment/Pre.Balance/Net Balance --}}
+            @if(count($categoryTotals) > 0)
+            <table style="width:100%; border-collapse:collapse; font-size:11px; margin-top:10px;">
+                @foreach($categoryTotals as $catName => $catTotal)
+                <tr>
+                    <td style="text-align:right; padding:3px 6px; width:55%;">{{ $catName }} :</td>
+                    <td style="border:1px solid #000; text-align:right; padding:3px 8px; min-width:80px;">
+                        {{ make2decimal($catTotal) }}
+                    </td>
+                </tr>
+                @endforeach
+                <tr>
+                    <td style="text-align:right; padding:3px 6px; font-weight:bold;">Total :</td>
+                    <td style="border:1px solid #000; text-align:right; padding:3px 8px; font-weight:bold;">
+                        {{ make2decimal(array_sum($categoryTotals)) }}
+                    </td>
+                </tr>
+            </table>
+            @endif
         </td>
     </tr>
 </table>
-<br>
-@if ($data->payments && count($data->payments) > 0)
-    <label for="">{{ __('custom.payments') }}</label>
 
-    <table cellpadding="0" cellspacing="0" border="0" width="100%" class="ic-table-fixed-layout"
-           style="border:1px solid #EBEBEB;">
-        <thead>
-        <th class="ic-table-th">{{ __('custom.date') }}</th>
-        <th class="ic-table-th">{{ __('custom.payment_type') }}</th>
-        <th class="ic-table-th">{{ __('custom.amount') }}</th>
-        </thead>
-        <tbody>
-        @if ($data->payments)
-            @foreach ($data->payments as $item)
-                @if($item->amount == 0)
-                    @continue
-                @endif
-                <tr>
-                    <td class="ic-table-td-style">{{ $item->date }}</td>
-                    <td class="ic-table-td-style">{{ $item->payment_type }}</td>
-                    <td class="ic-table-td-style">{{ make2decimal($item->amount) }}</td>
-                </tr>
-            @endforeach
-        @endif
-        </tbody>
-    </table>
-    <br>
+{{-- ── FOOTER NOTES ────────────────────────────────────────────── --}}
+@if(config('terms_and_conditions'))
+<div class="footer-note" style="margin-top:8px;">
+    {!! config('terms_and_conditions') !!}
+</div>
 @endif
-<table cellpadding="0" cellspacing="0" border="0" width="100%">
-    <tr>
-        <td colspan="6">Note: {!! $data->notes ? $data->notes : (config('terms_and_conditions') != null ? config('terms_and_conditions') : '') !!}</td>
-    </tr>
-</table>
+
 <div class="show-on-print">
     <p>{{ config('invoice_footer') }}</p>
 </div>
-</body>
 
+</body>
 </html>

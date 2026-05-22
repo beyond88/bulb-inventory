@@ -44,7 +44,7 @@ function calculateDue($total, $total_paid)
  */
 function currencySymbol()
 {
-    return (config('currency_symbol') ?? '$') . ' ';
+    return (config('currency_symbol') ?? '৳') . ' ';
 }
 
 /**
@@ -321,11 +321,9 @@ function getStorageImage($path, $name, $is_user = false)
 function getPublicStorageImage($path, $name, $is_user = false)
 {
 
-     if ($name && Storage::exists($path . '/' . $name))
-        {
-             return app('url')->asset('public/storage/' . $path . '/' . $name);
-
-        }
+    if ($name && Storage::exists($path . '/' . $name)) {
+        return app('url')->asset('public/storage/' . $path . '/' . $name);
+    }
 }
 
 /**
@@ -579,7 +577,7 @@ if (!function_exists('verify_purchase_code')):
         }
         rtrim($fields_string, '&');
 
-        $url = "https://itclanbd.com/api/v100/check-installation";
+        $url = "https://trivonsystems.com/api/v100/check-installation";
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_POST, count($fields));

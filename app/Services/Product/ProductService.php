@@ -209,6 +209,9 @@ class ProductService extends BaseService
                         $object->variations()->delete();
                     }
 
+                    $this->syncSubProducts($object, $data);
+                    $this->syncCarton($object, $data);
+
                     DB::commit();
                     return $object;
                 } catch (Throwable $th) {
@@ -290,6 +293,9 @@ class ProductService extends BaseService
 
 
 
+                    $this->syncSubProducts($product, $data);
+                    $this->syncCarton($product, $data);
+
                     DB::commit();
                     return $product;
                 } catch (Throwable $th) {
@@ -302,6 +308,40 @@ class ProductService extends BaseService
             throw $th;
         }
      }
+
+    private function syncCarton(Product $product, array $data): void
+    {
+        if (!empty($data['enable_carton'])
+            && !empty($data['carton_product_id'])
+            && !empty($data['carton_qty'])
+            && (int) $data['carton_product_id'] !== $product->id
+        ) {
+            $product->carton()->updateOrCreate(
+                ['product_id' => $product->id],
+                [
+                    'carton_product_id' => (int) $data['carton_product_id'],
+                    'qty_per_carton'    => max(1, (int) $data['carton_qty']),
+                ]
+            );
+        } else {
+            $product->carton()->delete();
+        }
+    }
+
+    private function syncSubProducts(Product $product, array $data): void
+    {
+        if (!empty($data['enable_sub_products']) && !empty($data['sub_products'])) {
+            $sync = [];
+            foreach ($data['sub_products'] as $item) {
+                if (!empty($item['product_id']) && (int) $item['product_id'] !== $product->id) {
+                    $sync[$item['product_id']] = ['quantity' => max(1, (int) ($item['quantity'] ?? 1))];
+                }
+            }
+            $product->subProducts()->sync($sync);
+        } else {
+            $product->subProducts()->detach();
+        }
+    }
 
 
     /**
@@ -464,19 +504,22 @@ class ProductService extends BaseService
      * @param  mixed $with
      * @return void
      */
-    public function getProductByNameSku($q, $select = '*', $with = [])
+    public function getProductByNameSku($q, $select = '*', $with = [], ?int $exclude = null)
     {
-        $q = strtolower($q);
+        $search = strtolower($q);
         return $this->model::select($select)
             ->with($with)
             ->when(Auth::guard('customer')->check(), function($q){
                 $q->where('available_for', '!=', Product::SALE_AVAILABLE_FOR['warehouse']);
             })
+            ->when($exclude, fn($q) => $q->where('id', '!=', $exclude))
             ->whereHas('warehouseStockQty', function ($q){
                 $q->where('quantity', '>', 0);
             })
-            ->where('name', 'like', '%' . $q . '%')
-            ->orWhere('sku', 'like', '%' . $q . '%')
+            ->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('sku', 'like', '%' . $search . '%');
+            })
             ->limit(10)
             ->get();
     }

@@ -81,7 +81,9 @@
                         <div class="form-group col-sm-6">
                             <label for="">{{ __('custom.opening_balance') }}</label>
                             <input type="number" step="0.01" name="opening_balance" class="form-control"
-                                value="{{ $customer->opening_balance ?? 0 }}">
+                                value="{{ $customer->opening_balance ?? 0 }}"
+                                placeholder="e.g. -500 for negative balance">
+                            <small class="text-muted">Use a negative value (e.g. -500) for customers with outstanding dues.</small>
                             @error('opening_balance')
                                 <p class="error">{{ $message }}</p>
                             @enderror

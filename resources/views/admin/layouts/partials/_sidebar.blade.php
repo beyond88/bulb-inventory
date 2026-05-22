@@ -44,11 +44,30 @@
                 @endcanany
 
                 @can('Warehouse')
-                <li class="{{ request()->is('admin/warehouses/*') ? 'mm-active': '' }}">
-                    <a href="{{ route('admin.warehouses.index') }}"
-                        class="{{ request()->is('admin/warehouses/*') ? 'mm-active' : '' }}">
-                        <i class="ti-home"></i><span> {{__('custom.warehouse')}} </span>
+                <li>
+                    <a href="#" class="">
+                        <i class="ti-home"></i>
+                        <span>
+                            {{ __('custom.warehouse') }}
+                            <span class="float-right menu-arrow">
+                                <svg class="svg-icon iq-arrow-right arrow-active" width="20" height="20"
+                                    xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <polyline points="10 15 15 20 20 15"></polyline>
+                                    <path d="M4 4h7a4 4 0 0 1 4 4v12"></path>
+                                </svg>
+                            </span>
+                        </span>
                     </a>
+                    <ul class="submenu">
+                        <li class="{{ request()->is('admin/warehouses') || (request()->is('admin/warehouses/*') && !request()->is('admin/warehouse-transfers*')) ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.warehouses.index') }}">{{ __('custom.warehouse') }}</a>
+                        </li>
+                        <li class="{{ request()->is('admin/warehouse-transfers*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.warehouse-transfers.create') }}">Transfer</a>
+                        </li>
+                    </ul>
                 </li>
                 @endcan
 

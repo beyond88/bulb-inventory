@@ -35,7 +35,14 @@ class ProductRequest extends FormRequest
             'status' => ['bail', 'required', Rule::in([Product::STATUS_ACTIVE, Product::STATUS_INACTIVE])],
             'available_for' => ['bail', 'required', Rule::in(Product::SALE_AVAILABLE_FOR)],
             'customer_buying_price' => ['bail', 'nullable','regex:/^(\d+(\.\d*)?)|(\.\d+)$/'],
-            'store_ids' => ['bail','nullable','array']
+            'store_ids'              => ['bail', 'nullable', 'array'],
+            'enable_sub_products'    => ['bail', 'nullable', 'boolean'],
+            'sub_products'           => ['bail', 'nullable', 'array'],
+            'sub_products.*.product_id' => ['bail', 'required_with:sub_products', 'integer', 'exists:products,id'],
+            'sub_products.*.quantity'   => ['bail', 'required_with:sub_products', 'integer', 'min:1'],
+            'enable_carton'          => ['bail', 'nullable', 'boolean'],
+            'carton_qty'             => ['bail', 'nullable', 'integer', 'min:1'],
+            'carton_product_id'      => ['bail', 'nullable', 'integer', 'exists:products,id'],
         ];
 
        // Only validate main SKU/price/barcode if NOT a variant product

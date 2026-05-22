@@ -116,7 +116,7 @@ return [
     'adjustment_type'                    => 'Τύπος προσαρμογής',
     'update_stock'                       => 'Ενημέρωση αποθέματος',
 
-   //Company
+    //Company
     'company'             => 'Εταιρεία',
     'company_name'        => 'Όνομα Εταιρείας',
     'add_company'         => 'Προσθήκη Εταιρείας',
@@ -202,11 +202,11 @@ return [
     'profile'                            => 'Προφίλ',
     'edit_profile'                       => 'Επεξεργασία προφίλ',
 
-     //withdraw
-     'employee_info' => 'Πληροφορίες Υπαλλήλου',
-     'withdraw'          => 'Ανάληψη',
-     'show_withdraw' => 'Εμφάνιση Ανάληψης',
-     'withdraw_id'       => 'Κωδικός Ανάληψης',
+    //withdraw
+    'employee_info' => 'Πληροφορίες Υπαλλήλου',
+    'withdraw'          => 'Ανάληψη',
+    'show_withdraw' => 'Εμφάνιση Ανάληψης',
+    'withdraw_id'       => 'Κωδικός Ανάληψης',
     'add_withdraw'      => 'Προσθήκη Ανάληψης',
     'edit_withdraw'     => 'Επεξεργασία Ανάληψης',
     'withdraw_list'     => 'Λίστα Αναλήψεων',
@@ -709,7 +709,7 @@ return [
     'main_content'    => "Ευχαριστούμε που επιλέξατε <b>:attribute</b>. Για να συνεχίσετε να χρησιμοποιείτε τις υπηρεσίες μας, παρακαλούμε κάντε κλικ σε αυτόν τον σύνδεσμο για να ορίσετε τον κωδικό πρόσβασής σας.",
     'support_content' => "Για οποιαδήποτε υποστήριξη, παρακαλούμε καλέστε στο : +880 1301055093.",
 
-    // 'main_content_bn'        => "ITclan BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।", // Keep Bengali
+    // 'main_content_bn'        => "Trivon System BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।", // Keep Bengali
     // 'support_content_bn'     => "সাপোর্টের জন্য কল করুন: +৮৮০ ১৩০১০৫০৯৩", // Keep Bengali
     'click_here'             => 'Κάντε κλικ εδώ',
     'warehouse_details'      => 'Λεπτομέρειες αποθήκης',
@@ -744,7 +744,7 @@ return [
     'store_website'      => 'Ιστοσελίδα καταστήματος',
     'invoice_footer'     => 'Υποσέλιδο τιμολογίου',
     'loss_profit_report' => 'Αναφορά ζημιών και κερδών',
-   'withdrawal_product_report' => 'Αναφορά Απομάκρυνσης Προϊόντος',
+    'withdrawal_product_report' => 'Αναφορά Απομάκρυνσης Προϊόντος',
     'profit'             => 'Κέρδος',
     'assets'             => 'Περιουσιακά στοιχεία',
 
@@ -969,7 +969,7 @@ return [
     'reversal' => 'Αντιλογισμός',
     'restored_withdrawal_cancelled' => 'Επαναφορά (Ακύρωση Ανάληψης)',
     'invoice_import' => 'Τιμολόγιο εισαγωγής',
-    'withdrawn'=>'Εξερχόμενα',
+    'withdrawn' => 'Εξερχόμενα',
     'outbound' => 'Εξερχόμενο',
     'ending_stock' => 'Τελικό Απόθεμα',
     'as_of' => 'ως την',
@@ -1032,6 +1032,3 @@ return [
     'Total' => 'Σύνολο',
     'Status' => 'Κατάσταση',
 ];
-
-
-

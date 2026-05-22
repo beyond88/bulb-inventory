@@ -16,11 +16,11 @@ trait ProductStockHistoryTrait
         $from_id,
         $quantity,
         $type,
-        $action_from
+        $action_from,
+        bool $is_free = false,
+        ?string $note = null
     ) {
         try {
-//            $productStockHistory                    = new ProductStockHistory();
-//
             $data = [
                 'product_stock_id'  => $product_stock_id,
                 'warehouse_id'      => $warehouse_id,
@@ -29,7 +29,9 @@ trait ProductStockHistoryTrait
                 'from_id'           => $from_id,
                 'quantity'          => $quantity,
                 'type'              => $type,
-                'action_from'       => $action_from
+                'action_from'       => $action_from,
+                'is_free'           => $is_free,
+                'note'              => $note,
             ];
 
                 ProductStockHistory::create($data);

@@ -111,6 +111,14 @@
                                     :settings="{ placeholder: 'Select Customer' }"
                                     @select="selectedCustomer($event)">
                                 </Select2>
+                                <!-- Customer current balance badge -->
+                                <div v-if="selectedCustomerData && !formData.is_walkin_customer" class="mt-2">
+                                    <span class="badge"
+                                        :class="customerCurrentBalance >= 0 ? 'badge-success' : 'badge-danger'"
+                                        style="font-size:0.85rem; padding:5px 10px;">
+                                        Current Balance: {{ currency_symbol }}{{ $formatNumber(customerCurrentBalance) }}
+                                    </span>
+                                </div>
                             </div>
                             <div class="mb-3 w-100" v-if="formData.is_walkin_customer">
                                 <div class="from-group">
@@ -316,6 +324,66 @@
 
                                 </table>
                             </div>
+
+                            <!-- ── Free Items ──────────────────────────────── -->
+                            <div style="margin-top:6px;margin-bottom:8px;">
+                                <div class="d-flex align-items-center" style="margin-bottom:4px;">
+                                    <label class="switch mb-0 mr-2" style="transform:scale(.85);transform-origin:left;">
+                                        <input type="checkbox" v-model="formData.enable_free_items" />
+                                        <span class="slider"></span>
+                                    </label>
+                                    <span style="font-size:.8rem;font-weight:600;color:#495057;">Free Items</span>
+                                </div>
+
+                                <div v-if="formData.enable_free_items">
+                                    <table class="table table-hover table-sm table-bordered mb-1" style="font-size:.8rem;">
+                                        <thead>
+                                            <tr>
+                                                <th style="padding:4px 6px;font-weight:600;">Item</th>
+                                                <th style="width:80px;padding:4px 6px;font-weight:600;text-align:center;">Qty</th>
+                                                <th style="width:32px;padding:4px 6px;"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(fi, idx) in formData.free_items" :key="idx">
+                                                <td style="padding:3px 4px;position:relative;">
+                                                    <input type="text" v-model="fi.search"
+                                                           @input="searchFreeProduct(idx)"
+                                                           @blur="closeFreeDropdown(idx)"
+                                                           class="form-control form-control-sm border"
+                                                           style="font-size:.8rem;height:28px;padding:2px 6px;"
+                                                           :placeholder="fi.product_name || 'Search by name or SKU...'" />
+                                                    <div v-if="fi.show_dropdown && fi.results.length"
+                                                         style="position:absolute;z-index:999;left:4px;right:4px;top:100%;background:#fff;border:1px solid #ced4da;border-radius:4px;max-height:160px;overflow-y:auto;box-shadow:0 2px 6px rgba(0,0,0,.12);">
+                                                        <div v-for="r in fi.results" :key="r.id"
+                                                             @mousedown.prevent="selectFreeProduct(idx, r)"
+                                                             style="padding:4px 8px;cursor:pointer;font-size:.78rem;border-bottom:1px solid #f5f5f5;line-height:1.4;"
+                                                             onmouseover="this.style.background='#f0f4ff'" onmouseout="this.style.background='#fff'">
+                                                            {{ r.product.name }} <span style="color:#888;">({{ r.product.sku }})</span>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td style="padding:3px 4px;">
+                                                    <input type="number" v-model.number="fi.quantity" min="1"
+                                                           class="form-control form-control-sm text-center border"
+                                                           style="font-size:.8rem;height:28px;padding:2px 4px;" />
+                                                </td>
+                                                <td style="padding:3px 4px;text-align:center;">
+                                                    <button type="button"
+                                                            style="border:1px solid #e74c3c;background:#fff;color:#e74c3c;border-radius:4px;width:24px;height:24px;padding:0;line-height:1;font-size:.7rem;cursor:pointer;"
+                                                            @click="removeFreeItem(idx)">✕</button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <button type="button"
+                                            style="font-size:0.75rem;padding:3px 10px;border:1px solid var(--primary-color);background:var(--primary-color);color:#fff;border-radius:4px;cursor:pointer;"
+                                            @click="addFreeItem">
+                                        + Add Free Item
+                                    </button>
+                                </div>
+                            </div>
+
                             <div class="form-grou">
                                 <div class="row">
                                     <div class="col-8">
@@ -333,52 +401,103 @@
                                 </div>
                             </div>
                             <div class="col-sm-12 p-0">
-                                <label for="" class="w-100">{{ __("custom.payment") }}</label>
-                                <div class="ic-payment-method">
-                                    <div class="payment-method mr-1">
-                                        <input v-model="formData.payment_type" type="radio" value="cash" id="cash"
-                                            name="payment_type" />
+                                <label class="w-100 font-weight-bold mb-2">{{ __("custom.payment") }}</label>
 
-                                        <label class="radio-inline radio-image" for="cash">
-                                            <span></span>
-                                            <img :src="asset('admin/images/cash.png')" alt="images" />
-                                        </label>
+                                <!-- Cash -->
+                                <div style="border:1px solid #dee2e6;border-radius:10px;padding:10px 12px;background:#fff;margin-bottom:8px;">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                                        <img :src="asset('admin/images/cash.png')" style="height:22px;" alt="cash" />
+                                        <span style="font-size:.8125rem;font-weight:500;color:#6c757d;">Cash</span>
                                     </div>
-                                    <div class="payment-method mr-1">
-                                        <input v-model="formData.payment_type" type="radio" value="bank" id="bank"
-                                            name="payment_type" />
-                                        <label class="radio-inline radio-image" for="bank">
-                                            <span></span>
-                                            <img :src="asset('admin/images/bank.png')" class="ic-paypal" alt="images" />
-                                        </label>
-                                    </div>
+                                    <input v-model.number="formData.cash_amount" type="number" min="0" step="any"
+                                           placeholder="0"
+                                           style="width:100%;height:36px;border:1px solid #ced4da;border-radius:6px;padding:0 10px;font-size:.875rem;color:#495057;background:#fff;outline:none;box-sizing:border-box;" />
                                 </div>
 
-                                <div class="from-group">
-                                    <label for="">{{ __("custom.total_paid") }}</label>
-                                    <input v-model="formData.total_paid" type="number" min="0" class="form-control" />
-                                </div>
-
-                                <div v-if="formData.payment_type == 'bank'">
-                                    <div class="from-group">
-                                        <label for="">{{ __("custom.bank_name") }}</label>
-                                        <select v-model="formData.bank_info.bank_name" class="form-control">
-                                            <option value="">{{ __("custom.select_account") }}</option>
-                                            <option v-for="account in bankAccounts" :value="account.id" :key="account.id">{{ account.name }}</option>
+                                <!-- Bank -->
+                                <div style="border:1px solid #dee2e6;border-radius:10px;padding:10px 12px;background:#fff;margin-bottom:8px;">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                                        <img :src="asset('admin/images/bank.png')" style="height:22px;" alt="bank" />
+                                        <span style="font-size:.8125rem;font-weight:500;color:#6c757d;">Bank</span>
+                                    </div>
+                                    <input v-model.number="formData.bank_amount" type="number" min="0" step="any"
+                                           placeholder="0"
+                                           style="width:100%;height:36px;border:1px solid #ced4da;border-radius:6px;padding:0 10px;font-size:.875rem;color:#495057;background:#fff;outline:none;box-sizing:border-box;" />
+                                    <div v-if="formData.bank_amount > 0" style="margin-top:10px;border-top:1px solid #f0f0f0;padding-top:8px;">
+                                        <label style="font-size:.75rem;font-weight:600;color:#6c757d;margin-bottom:3px;display:block;">
+                                            Bank Account <span style="color:#dc3545;">*</span>
+                                        </label>
+                                        <select v-model="formData.bank_info.bank_name"
+                                                @change="onBankAccountSelect"
+                                                class="form-control form-control-sm mb-2"
+                                                :class="{ 'is-invalid': bankAmountEntered && !formData.bank_info.bank_name }">
+                                            <option value="">— Select Bank Account —</option>
+                                            <option v-for="a in bankAccounts" :value="a.id" :key="a.id">
+                                                {{ a.name }}{{ a.bank_name ? ' — ' + a.bank_name : '' }}{{ a.account_number ? ' (' + a.account_number + ')' : '' }}
+                                            </option>
                                         </select>
+                                        <div v-if="bankAmountEntered && !formData.bank_info.bank_name"
+                                             class="invalid-feedback d-block mb-1" style="font-size:.75rem;">
+                                            Please select a bank account.
+                                        </div>
+                                        <label style="font-size:.75rem;font-weight:600;color:#6c757d;margin-bottom:3px;display:block;">Account Number</label>
+                                        <input v-model="formData.bank_info.ac_no" type="text" class="form-control form-control-sm mb-2" placeholder="Auto-filled on account select" />
+                                        <label style="font-size:.75rem;font-weight:600;color:#6c757d;margin-bottom:3px;display:block;">Transaction No</label>
+                                        <input v-model="formData.bank_info.t_no" type="text" class="form-control form-control-sm mb-2" :placeholder="__('custom.transaction_no')" />
+                                        <label style="font-size:.75rem;font-weight:600;color:#6c757d;margin-bottom:3px;display:block;">Transaction Date</label>
+                                        <datepicker input-class="form-control form-control-sm" v-model="formData.bank_info.date" format="yyyy-MM-dd" :placeholder="__('custom.transaction_date')"></datepicker>
                                     </div>
-                                    <div class="from-group">
-                                        <label for="">{{ __("custom.account_number") }}</label>
-                                        <input v-model="formData.bank_info.ac_no" type="text" class="form-control" />
+                                </div>
+
+                                <!-- Current Balance as payment -->
+                                <div v-if="selectedCustomerData && !formData.is_walkin_customer && customerCurrentBalance > 0"
+                                     style="border:1.5px solid #28aaa9;border-radius:10px;padding:10px 12px;background:#f0fdf8;margin-bottom:8px;">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                                        <span style="font-size:.8125rem;font-weight:600;color:#28aaa9;display:flex;align-items:center;gap:5px;">
+                                            <i class="fas fa-wallet" style="font-size:.8rem;"></i> Current Balance
+                                        </span>
+                                        <span style="font-size:.75rem;color:#6c757d;">
+                                            Available: {{ currency_symbol }}{{ $formatNumber(customerCurrentBalance) }}
+                                        </span>
                                     </div>
-                                    <div class="from-group">
-                                        <label for="">{{ __("custom.transaction_no") }}</label>
-                                        <input v-model="formData.bank_info.t_no" type="text" class="form-control" />
+                                    <input v-model.number="formData.balance_amount" type="number" min="0"
+                                           :max="customerCurrentBalance" step="any" placeholder="0"
+                                           style="width:100%;height:36px;border:1px solid #ced4da;border-radius:6px;padding:0 10px;font-size:.875rem;color:#495057;background:#fff;outline:none;box-sizing:border-box;" />
+                                    <small v-if="formData.balance_amount > customerCurrentBalance" style="color:#dc3545;margin-top:4px;display:block;font-size:.75rem;">
+                                        Cannot exceed available balance.
+                                    </small>
+                                </div>
+
+                                <!-- Live breakdown -->
+                                <div v-if="cartNotEmpty" style="border:1px solid #dee2e6;border-radius:10px;overflow:hidden;margin-top:10px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#f8f9fa;border-bottom:1px solid #dee2e6;">
+                                        <span style="font-size:.8125rem;color:#495057;">Invoice Total</span>
+                                        <span style="font-size:.8125rem;font-weight:600;color:#212529;">{{ currency_symbol }}{{ $formatNumber(calculateTotalWithTax()) }}</span>
                                     </div>
-                                    <div class="from-group mt-3 mb-3">
-                                        <label for="">{{ __("custom.transaction_date") }}</label>
-                                        <datepicker input-class="form-control" v-model="formData.bank_info.date"
-                                            format="yyyy-MM-dd"></datepicker>
+                                    <div v-if="formData.cash_amount > 0" style="display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#fff;border-bottom:1px solid #f3f3f3;">
+                                        <span style="font-size:.8125rem;color:#6c757d;">Cash</span>
+                                        <span style="font-size:.8125rem;font-weight:500;color:#28aaa9;">{{ currency_symbol }}{{ $formatNumber(formData.cash_amount) }}</span>
+                                    </div>
+                                    <div v-if="formData.bank_amount > 0" style="display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#fff;border-bottom:1px solid #f3f3f3;">
+                                        <span style="font-size:.8125rem;color:#6c757d;">Bank</span>
+                                        <span style="font-size:.8125rem;font-weight:500;color:#28aaa9;">{{ currency_symbol }}{{ $formatNumber(formData.bank_amount) }}</span>
+                                    </div>
+                                    <div v-if="formData.balance_amount > 0" style="display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#fff;border-bottom:1px solid #f3f3f3;">
+                                        <span style="font-size:.8125rem;color:#6c757d;">Balance Used</span>
+                                        <span style="font-size:.8125rem;font-weight:500;color:#28aaa9;">{{ currency_symbol }}{{ $formatNumber(formData.balance_amount) }}</span>
+                                    </div>
+                                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#eef2ff;border-top:1px solid #d8deff;border-bottom:1px solid #d8deff;">
+                                        <span style="font-size:.8125rem;font-weight:600;color:#212529;">Total Paid</span>
+                                        <span style="font-size:.8125rem;font-weight:600;color:#28aaa9;">{{ currency_symbol }}{{ $formatNumber(totalPaid) }}</span>
+                                    </div>
+                                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff5f5;border-bottom:1px solid #fce8e8;">
+                                        <span style="font-size:.8125rem;color:#6c757d;">Due</span>
+                                        <span style="font-size:.8125rem;font-weight:600;" :style="invoiceDue > 0 ? 'color:#dc3545' : 'color:#28aaa9'">{{ currency_symbol }}{{ $formatNumber(invoiceDue) }}</span>
+                                    </div>
+                                    <div v-if="selectedCustomerData && !formData.is_walkin_customer"
+                                         style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff;border-top:1px solid #dee2e6;">
+                                        <span style="font-size:.8125rem;font-weight:600;color:#212529;">Remaining Balance</span>
+                                        <span style="font-size:.8125rem;font-weight:600;" :style="balanceAfterInvoice >= 0 ? 'color:#28aaa9' : 'color:#dc3545'">{{ currency_symbol }}{{ $formatNumber(balanceAfterInvoice) }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -613,6 +732,7 @@ export default {
             localCustomers: [],
             localCategories: [],
             select2Key: 0,
+            selectedCustomerData: null,
             formData: {
                 warehouse_id: this.warehouse_id,
                 payment_type: "cash",
@@ -622,6 +742,10 @@ export default {
                     full_name: "",
                     phone: "",
                 },
+                cash_amount: 0,
+                bank_amount: 0,
+                balance_amount: 0,
+                total_paid: 0,
                 bank_info: {
                     bank_name: "",
                     ac_no: "",
@@ -658,15 +782,16 @@ export default {
                 notes: "",
                 tax: 0,
                 discount: 0,
-                discount_type: "", // percent, fixed
-                total_paid: 0,
+                discount_type: "",
                 coupon: {
                     code: "",
                     discount: 0,
-                    discount_type: "percent", // percent, fixed
+                    discount_type: "percent",
                 },
                 additional_charge_name: "",
                 additional_charge_amount: 0,
+                enable_free_items: false,
+                free_items: [],
             },
         };
     },
@@ -718,23 +843,6 @@ export default {
             immediate: true,
             deep: true
         },
-        'formData.payment_type': function (newVal) {
-            if (newVal === 'cash') {
-                if (this.cashAccount) {
-                    this.formData.bank_info.bank_name = this.cashAccount.id;
-                }
-                // hide bank fields for cash
-                this.formData.bank_info.ac_no = '';
-                this.formData.bank_info.t_no = '';
-                this.formData.bank_info.date = '';
-            }
-
-            if (newVal === 'bank') {
-                if (!this.formData.bank_info.bank_name && this.bankAccounts.length > 0) {
-                    this.formData.bank_info.bank_name = this.bankAccounts[0].id;
-                }
-            }
-        }
     },
     computed: {
         showProduct: function () {
@@ -762,6 +870,27 @@ export default {
         },
         bankAccounts: function () {
             return this.accounts.filter((account) => account.type !== 'cash');
+        },
+        bankAmountEntered: function () {
+            return (parseFloat(this.formData.bank_amount) || 0) > 0;
+        },
+        customerCurrentBalance: function () {
+            if (!this.selectedCustomerData) return 0;
+            return parseFloat(this.selectedCustomerData.opening_balance) || 0;
+        },
+        totalPaid: function () {
+            const cash    = parseFloat(this.formData.cash_amount)    || 0;
+            const bank    = parseFloat(this.formData.bank_amount)    || 0;
+            const balance = parseFloat(this.formData.balance_amount) || 0;
+            return cash + bank + balance;
+        },
+        invoiceDue: function () {
+            const due = parseFloat(this.calculateTotalWithTax()) - this.totalPaid;
+            return due > 0 ? due : 0;
+        },
+        balanceAfterInvoice: function () {
+            const balanceUsed = parseFloat(this.formData.balance_amount) || 0;
+            return this.customerCurrentBalance - balanceUsed - this.invoiceDue;
         },
     },
     methods: {
@@ -915,6 +1044,8 @@ export default {
         selectedCustomer({ id }) {
             let customer = this.localCustomers.find((item) => item.id == id);
             if (!customer) return;
+
+            this.selectedCustomerData = customer;
 
             // Set billing address
             this.formData.billing = {
@@ -1125,58 +1256,52 @@ export default {
         },
 
         submitInvoice() {
-            this.isSubmitting = true;
-            if (this.formData.payment_type != "bank") {
-                axios
-                    .post("/admin/invoices", this.formData)
-                    .then((res) => {
-                        window.location.href = "/admin/invoices/" + res.data.invoice;
-                    })
-                    .catch(err => {
-                        if (err.response.data.success == false) {
-                            this.isExistsValidationErrors = 0
-                            this.$swal("Error!!!", "Some thing went wrong!", "error");
-                        } else {
-                            this.validationErrors = err.response.data
-                            this.isExistsValidationErrors = Object.keys(this.validationErrors.errors).length
-                            this.$swal("Error!!!", "Some thing went wrong!", "error");
-                        }
-                    }).finally(() => {
-                        this.isSubmitting = false;
-                    });
-
-            } else if ((this.formData.payment_type == "bank" || this.formData.payment_type == "online")
-                && this.formData.bank_info.ac_no != ""
-                && this.formData.bank_info.t_no != ""
-                && (this.formData.payment_type == "bank" || (this.formData.payment_type == "online" && this.formData.bank_info.bank_name != ""))
-            ) {
-                axios
-                    .post("/admin/invoices", this.formData)
-                    .then((res) => {
-                        window.location.href = "/admin/invoices/" + res.data.invoice;
-                    })
-                    .catch((err) => {
-                        if (err.response.data.success == false) {
-                            this.isExistsValidationErrors = 0
-                            this.$swal("Error!!!", "Some thing went wrong!", "error");
-                        } else {
-                            this.validationErrors = err.response.data
-                            this.isExistsValidationErrors = Object.keys(this.validationErrors.errors).length
-                            this.$swal("Error!!!", "Some thing went wrong!", "error");
-                        }
-                    }).finally(() => {
-                        this.isSubmitting = false;
-                    });
-            } else {
-                this.isSubmitting = false;
-                let message = "Please fill up all fields!";
-                if (this.formData.payment_type == "online") {
-                    message = "Please fill up (Bank Name, Account Number, Transaction No) fields!";
-                } else if (this.formData.payment_type == "bank") {
-                    message = "Please fill up (Account Number, Transaction No) fields!";
+            // Validate bank fields when bank amount is used
+            if (this.formData.bank_amount > 0) {
+                if (!this.formData.bank_info.bank_name) {
+                    this.$swal("Error!", "Please select a bank account.", "warning");
+                    return;
                 }
-                alert(message);
             }
+
+            // Validate balance amount does not exceed available balance
+            if (this.formData.balance_amount > this.customerCurrentBalance) {
+                this.$swal("Error!", "Balance amount cannot exceed available balance.", "warning");
+                return;
+            }
+
+            // Derive total_paid and payment_type before submitting
+            this.formData.total_paid = this.totalPaid;
+            const hasCash    = (parseFloat(this.formData.cash_amount)    || 0) > 0;
+            const hasBank    = (parseFloat(this.formData.bank_amount)    || 0) > 0;
+            const hasBalance = (parseFloat(this.formData.balance_amount) || 0) > 0;
+            const count = [hasCash, hasBank, hasBalance].filter(Boolean).length;
+            if (count > 1)       this.formData.payment_type = 'combined';
+            else if (hasCash)    this.formData.payment_type = 'cash';
+            else if (hasBank)    this.formData.payment_type = 'bank';
+            else if (hasBalance) this.formData.payment_type = 'balance';
+            else                 this.formData.payment_type = 'cash';
+
+            this.isSubmitting = true;
+            axios.post("/admin/invoices", this.formData)
+                .then((res) => {
+                    window.location.href = "/admin/invoices/" + res.data.invoice;
+                })
+                .catch((err) => {
+                    if (err.response && err.response.data) {
+                        if (err.response.data.success == false) {
+                            this.isExistsValidationErrors = 0;
+                            this.$swal("Error!!!", "Something went wrong!", "error");
+                        } else {
+                            this.validationErrors = err.response.data;
+                            this.isExistsValidationErrors = Object.keys(this.validationErrors.errors).length;
+                            this.$swal("Error!!!", "Something went wrong!", "error");
+                        }
+                    }
+                })
+                .finally(() => {
+                    this.isSubmitting = false;
+                });
         },
         submitDraft() {
             this.isDraftSubmitting = true;
@@ -1241,10 +1366,57 @@ export default {
                     });
             }
         },
+        addFreeItem() {
+            this.formData.free_items.push({
+                product_id: null,
+                product_stock_id: null,
+                product_name: '',
+                search: '',
+                results: [],
+                show_dropdown: false,
+                quantity: 1,
+            });
+        },
+        removeFreeItem(idx) {
+            this.formData.free_items.splice(idx, 1);
+        },
+        searchFreeProduct(idx) {
+            const fi = this.formData.free_items[idx];
+            const q = fi.search.trim();
+            if (q.length < 2) { fi.show_dropdown = false; return; }
+            axios.get(`/admin/app/api/product-stocks/name-sku/search/${encodeURIComponent(q)}/${this.warehouse_id}`)
+                .then(res => {
+                    fi.results = res.data.data || [];
+                    fi.show_dropdown = fi.results.length > 0;
+                });
+        },
+        selectFreeProduct(idx, result) {
+            const fi = this.formData.free_items[idx];
+            fi.product_id       = result.product.id;
+            fi.product_stock_id = result.id;
+            fi.product_name     = result.product.name;
+            fi.search           = result.product.name + ' (' + result.product.sku + ')';
+            fi.show_dropdown    = false;
+            fi.results          = [];
+        },
+        closeFreeDropdown(idx) {
+            setTimeout(() => {
+                if (this.formData.free_items[idx]) {
+                    this.formData.free_items[idx].show_dropdown = false;
+                }
+            }, 200);
+        },
+        onBankAccountSelect() {
+            const selected = this.bankAccounts.find(a => a.id == this.formData.bank_info.bank_name);
+            if (selected) {
+                this.formData.bank_info.ac_no = selected.account_number || '';
+            }
+        },
         btnWalkinCustomer() {
             this.formData.walkin_customer.full_name = '';
             this.formData.walkin_customer.phone = '';
             this.formData.customer_id = '';
+            this.selectedCustomerData = null;
             this.formData.billing.name = '';
             this.formData.billing.email = '';
             this.formData.billing.phone = '';
@@ -1295,21 +1467,118 @@ export default {
     object-fit: cover;
     object-position: center;
 }
-
-.product-item:hover {
-    cursor: pointer;
-}
-
+.product-item:hover { cursor: pointer; }
 .modal-footer {
-    display: -ms-flexbox;
     display: block;
-    -ms-flex-align: center;
-    align-items: center;
-    -ms-flex-pack: end;
-    justify-content: flex-end;
     padding: 1rem;
     border-top: 1px solid #dee2e6;
-    border-bottom-right-radius: 0.3rem;
-    border-bottom-left-radius: 0.3rem;
+    border-bottom-right-radius: .3rem;
+    border-bottom-left-radius: .3rem;
 }
+
+/* ── Payment cards — match items-table visual language ─── */
+.ic-payment-card {
+    border: 1px solid #e2e2e2;
+    border-radius: 14px;
+    padding: 14px 16px 16px;
+    background: #fff;
+}
+.ic-payment-card--balance {
+    border-color: #8ecba8;
+    background: #f5fdf8;
+}
+.ic-payment-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+/* Left side: icon image */
+.ic-pay-icon { height: 26px; }
+/* Right side: plain label — same weight/size as table header */
+.ic-pay-label-right {
+    font-size: .875rem;
+    font-weight: 600;
+    color: #343a40;
+}
+/* Current Balance left label */
+.ic-pay-label {
+    font-size: .875rem;
+    font-weight: 700;
+    color: #1a6e3d;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.ic-pay-icon--wallet { color: #2da96f; font-size: 1rem; }
+/* Available text on right */
+.ic-balance-available {
+    font-size: .8rem;
+    color: #7a7a7a;
+    font-weight: 400;
+}
+/* Input — matches items-table inputs */
+.ic-pay-input {
+    font-size: .9375rem;
+    border-radius: 8px;
+    border: 1px solid #d4d4d4;
+    padding: 9px 13px;
+    height: 46px;
+    color: #333;
+    background: #fff;
+    width: 100%;
+    display: block;
+    transition: border-color .15s;
+}
+.ic-pay-input:focus {
+    outline: none;
+    border-color: #28aaa9;
+    box-shadow: 0 0 0 2px rgba(40,170,169,.12);
+}
+/* Bank sub-fields */
+.ic-bank-fields { margin-top: 14px; border-top: 1px solid #ececec; padding-top: 12px; }
+.ic-field-label { font-size: .8rem; font-weight: 600; color: #555; margin-bottom: 4px; display: block; }
+
+/* ── Breakdown — matches items-table row style ─────────── */
+.ic-breakdown {
+    border: 1px solid #e2e2e2;
+    border-radius: 14px;
+    overflow: hidden;
+    font-size: .875rem;          /* same as table */
+}
+.ic-breakdown__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 18px;          /* same as table td padding */
+    background: #fff;
+    border-bottom: 1px solid #f0f0f0;
+}
+.ic-breakdown__row:last-child { border-bottom: none; }
+
+/* Invoice Total — slightly tinted like table header */
+.ic-breakdown__row--total-header {
+    background: #fafafa;
+    border-bottom: 1px solid #e8e8e8;
+}
+/* Total Paid — blue tint, separator above & below */
+.ic-breakdown__row--paid {
+    background: #edf1ff;
+    border-top: 1.5px solid #d5daf0;
+    border-bottom: 1.5px solid #d5daf0;
+}
+/* Due — rose tint */
+.ic-breakdown__row--due { background: #fff4f4; }
+/* Remaining Balance — clean white, top separator */
+.ic-breakdown__row--remaining {
+    background: #fff;
+    border-top: 1.5px solid #e2e2e2;
+}
+
+/* Text helpers */
+.ic-breakdown__label       { color: #888; font-weight: 400; }
+.ic-breakdown__label--bold { font-weight: 700; color: #222; }
+.ic-breakdown__value--dark  { font-weight: 700; color: #212529; }
+.ic-breakdown__value--green { font-weight: 600; color: #1a9e5c; }
+.ic-breakdown__value--red   { font-weight: 600; color: #d93025; }
 </style>

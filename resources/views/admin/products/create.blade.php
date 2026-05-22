@@ -366,8 +366,106 @@
                             </div>
                         </div>
 
+                        <div class="col-sm-6 mt-3">
+                            {{-- Sub Products --}}
+                            <div class="card" style="box-shadow: none;">
+                                <div class="card-header" style="border-bottom: none;background-color: transparent;">
+                                    <input type="hidden" name="enable_sub_products" value="0">
+                                    <div class="d-flex align-items-center">
+                                        <label class="switch mb-0">
+                                            <input type="checkbox" id="enableSubProducts" name="enable_sub_products" value="1"
+                                                {{ old('enable_sub_products') ? 'checked' : '' }}>
+                                            <span class="slider"></span>
+                                        </label>
+                                        <label for="enableSubProducts" class="mb-0 ml-2 font-weight-bold">
+                                            Enable Package
+                                        </label>
+                                    </div>
+                                </div>
+                                <div id="subProductsSection" style="{{ old('enable_sub_products') ? '' : 'display:none;' }}">
+                                    <div class="card-body">
+                                        <table class="table table-bordered" id="subProductsTable">
+                                            <thead>
+                                                <tr>
+                                                    <th>Sub Product</th>
+                                                    <th style="width:120px">Qty to Deduct</th>
+                                                    <th style="width:50px"></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="subProductsBody">
+                                                @foreach(old('sub_products', []) as $i => $sp)
+                                                @php $oldSubProduct = \App\Models\Product::find($sp['product_id']); @endphp
+                                                <tr class="sub-product-row">
+                                                    <td>
+                                                        <select name="sub_products[{{ $i }}][product_id]" class="form-control sub-product-select" style="width:100%">
+                                                            @if($oldSubProduct)
+                                                                <option value="{{ $oldSubProduct->id }}" selected>{{ $oldSubProduct->name }} ({{ $oldSubProduct->sku }})</option>
+                                                            @endif
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" name="sub_products[{{ $i }}][quantity]" class="form-control" value="{{ $sp['quantity'] ?? 1 }}" min="1">
+                                                    </td>
+                                                    <td>
+                                                        <button type="button" class="btn btn-danger btn-sm remove-sub-product"><i class="fa fa-times"></i></button>
+                                                    </td>
+                                                </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                        <button type="button" class="btn btn-secondary btn-sm" id="addSubProduct">
+                                            <i class="fa fa-plus"></i> Add Sub Product
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                            </div>
+
+                            {{-- Enable Carton --}}
+                            <div class="card mt-2" style="box-shadow:none;">
+                                <div class="card-header" style="border-bottom:none;background-color:transparent;">
+                                    <input type="hidden" name="enable_carton" value="0">
+                                    <div class="d-flex align-items-center">
+                                        <label class="switch mb-0">
+                                            <input type="checkbox" id="enableCarton" name="enable_carton" value="1"
+                                                {{ old('enable_carton') ? 'checked' : '' }}>
+                                            <span class="slider"></span>
+                                        </label>
+                                        <label for="enableCarton" class="mb-0 ml-2 font-weight-bold">
+                                            Enable Carton
+                                        </label>
+                                    </div>
+                                </div>
+                                <div id="cartonSection" style="{{ old('enable_carton') ? '' : 'display:none;' }}">
+                                    <div class="card-body pt-2">
+                                        <div class="row">
+                                            <div class="col-sm-5">
+                                                <label class="mb-1" style="font-size:.8rem;font-weight:600;">Qty per Carton</label>
+                                                <input type="number" name="carton_qty" id="cartonQty"
+                                                       class="form-control form-control-sm"
+                                                       value="{{ old('carton_qty', 1) }}" min="1"
+                                                       placeholder="e.g. 12">
+                                            </div>
+                                            <div class="col-sm-7">
+                                                <label class="mb-1" style="font-size:.8rem;font-weight:600;">Carton Product</label>
+                                                <select name="carton_product_id" id="cartonProductSelect" class="form-control form-control-sm" style="width:100%">
+                                                    @if(old('carton_product_id'))
+                                                        @php $oldCarton = \App\Models\Product::find(old('carton_product_id')); @endphp
+                                                        @if($oldCarton)
+                                                            <option value="{{ $oldCarton->id }}" selected>{{ $oldCarton->name }} ({{ $oldCarton->sku }})</option>
+                                                        @endif
+                                                    @endif
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="form-group">
+
+                        </div>
+
+                        <div class="form-group mt-3">
                             <div>
                                 <button class="btn btn-primary waves-effect waves-lightml-2" type="submit">
                                     <i class="fa fa-save"></i> <span>{{ __('custom.submit') }}</span>
@@ -445,10 +543,95 @@ $(document).ready(function () {
         lastClicked = $(this).is(':checked') ? 'batch' : null;
         toggleAttributeSection();
     });
+
+    // Sub Products
+    $('#enableSubProducts').on('change', function () {
+        $('#subProductsSection').toggle(this.checked);
+    });
+
+    $('#addSubProduct').on('click', function () {
+        addSubProductRow();
+    });
+
+    $(document).on('click', '.remove-sub-product', function () {
+        $(this).closest('tr').remove();
+        reindexSubProducts();
+    });
+
+    function addSubProductRow(productId, productLabel, qty) {
+        var idx = $('#subProductsBody tr').length;
+        var row = '<tr class="sub-product-row">' +
+            '<td>' +
+            '<select name="sub_products[' + idx + '][product_id]" class="form-control sub-product-select" style="width:100%">' +
+            (productId ? '<option value="' + productId + '" selected>' + productLabel + '</option>' : '') +
+            '</select>' +
+            '</td>' +
+            '<td><input type="number" name="sub_products[' + idx + '][quantity]" class="form-control" value="' + (qty || 1) + '" min="1"></td>' +
+            '<td><button type="button" class="btn btn-danger btn-sm remove-sub-product"><i class="fa fa-times"></i></button></td>' +
+            '</tr>';
+        $('#subProductsBody').append(row);
+        initSelect2OnRow($('#subProductsBody tr:last .sub-product-select'));
+    }
+
+    function reindexSubProducts() {
+        $('#subProductsBody tr').each(function (i) {
+            $(this).find('[name^="sub_products["]').each(function () {
+                var name = $(this).attr('name').replace(/sub_products\[\d+\]/, 'sub_products[' + i + ']');
+                $(this).attr('name', name);
+            });
+        });
+    }
+
+    function initSelect2OnRow(el) {
+        el.select2({
+            placeholder: 'Search product by name or SKU',
+            allowClear: true,
+            minimumInputLength: 1,
+            ajax: {
+                url: function (params) {
+                    return '/admin/products/name-sku/search/' + encodeURIComponent(params.term);
+                },
+                dataType: 'json',
+                delay: 300,
+                processResults: function (data) {
+                    return {
+                        results: $.map(data.data, function (p) {
+                            return { id: p.id, text: p.name + ' (' + p.sku + ')' };
+                        })
+                    };
+                }
+            }
+        });
+    }
+
+    // Init Select2 on any rows restored via old()
+    $('.sub-product-select').each(function () { initSelect2OnRow($(this)); });
+
+    // ── Enable Carton ──────────────────────────────────────
+    $('#enableCarton').on('change', function () {
+        $('#cartonSection').toggle(this.checked);
+    });
+
+    $('#cartonProductSelect').select2({
+        placeholder: 'Search carton product by name or SKU',
+        allowClear: true,
+        minimumInputLength: 1,
+        ajax: {
+            url: function (params) {
+                return '/admin/products/name-sku/search/' + encodeURIComponent(params.term);
+            },
+            dataType: 'json',
+            delay: 300,
+            processResults: function (data) {
+                return {
+                    results: $.map(data.data, function (p) {
+                        return { id: p.id, text: p.name + ' (' + p.sku + ')' };
+                    })
+                };
+            }
+        }
+    });
 });
-
-
-
 </script>
 @endpush
 

@@ -213,7 +213,7 @@ class InvoiceService extends BaseService
     public function download($id)
     {
         try {
-            $invoice = $this->get($id, ['items']);
+            $invoice = $this->get($id, ['items.product.category', 'items.product.carton', 'payments', 'customerInfo']);
 
             if (auth()->guard('api_customer')->check()) {
                 if (!$invoice) {
@@ -275,9 +275,14 @@ class InvoiceService extends BaseService
             $invoice->billing_info = $data['billing'];
             $invoice->shipping_info = $data['shipping'];
             $invoice->items_data = $data['items'];
-            $invoice->total_paid = ($data['payment_type'] == $this->model::PAYMENT_TYPE_CASH || $data['payment_type'] == $this->model::PAYMENT_TYPE_BANK || $data['payment_type'] == $this->model::PAYMENT_TYPE_ONLINE) ? $data['total_paid'] : 0;
-            $invoice->last_paid = $data['total_paid'];
-            $invoice->payment_type = $data['payment_type'];
+            $cashAmount    = floatval($data['cash_amount']    ?? 0);
+            $bankAmount    = floatval($data['bank_amount']    ?? 0);
+            $balanceAmount = floatval($data['balance_amount'] ?? 0);
+            $totalPaid     = $cashAmount + $bankAmount + $balanceAmount;
+
+            $invoice->total_paid   = $totalPaid;
+            $invoice->last_paid    = $totalPaid;
+            $invoice->payment_type = $data['payment_type'] ?? $this->model::PAYMENT_TYPE_CASH;
             if (isset($data['bank_info'])) {
                 $invoice->bank_info = $data['bank_info'] ?? null;
             }
@@ -397,37 +402,53 @@ class InvoiceService extends BaseService
                 InvoicePayment::where('invoice_id', $id)->delete();
             }
 
-            // Invoice payment
-            if ($data['payment_type'] == $this->model::PAYMENT_TYPE_CASH || $data['payment_type'] == $this->model::PAYMENT_TYPE_BANK || $data['payment_type'] == $this->model::PAYMENT_TYPE_ONLINE) {
-                $payment = new InvoicePayment();
-                $payment->fill([
-                    'invoice_id' => $invoice->id,
-                    'date' => Carbon::parse($data['date'])->format('Y-m-d H:i:s'),
-                    'payment_type' => $data['payment_type'],
-                    'amount' => $data['total_paid'],
-                    'bank_info' => $invoice->bank_info ?? [],
-                    'created_by' => Auth::id(),
-                ]);
-                $payment->save();
+            // ── Invoice payments (combined: cash + bank + balance) ────────
+            $paymentDate = Carbon::parse($data['date'])->format('Y-m-d H:i:s');
+            $invoiceRef  = $invoice->token ?? $invoice->id;
 
-                if ($data['total_paid'] > 0 && in_array($data['payment_type'], [$this->model::PAYMENT_TYPE_CASH, $this->model::PAYMENT_TYPE_BANK, $this->model::PAYMENT_TYPE_ONLINE])) {
-                    if ($data['payment_type'] == $this->model::PAYMENT_TYPE_CASH) {
-                        // For cash payments, find cash account and add balance
-                        $cashAccount = \App\Models\Account::where('type', 'cash')->where('is_active', true)->first();
-                        if ($cashAccount) {
-                            $cashAccount->recordInvoicePayment((float)$data['total_paid'], $invoice->id, 'Invoice Payment: ' . ($invoice->invoice_no ?? $invoice->id));
-                        }
-                    } else {
-                        // For bank/online payments, use selected account
-                        $accountId = $data['bank_info']['bank_name'] ?? null;
-                        if ($accountId) {
-                            $account = \App\Models\Account::find($accountId);
-                            if ($account) {
-                                $account->recordInvoicePayment((float)$data['total_paid'], $invoice->id, 'Invoice Payment: ' . ($invoice->invoice_no ?? $invoice->id));
-                            }
-                        }
+            if ($cashAmount > 0) {
+                InvoicePayment::create([
+                    'invoice_id'   => $invoice->id,
+                    'customer_id'  => $invoice->customer_id,
+                    'date'         => $paymentDate,
+                    'payment_type' => $this->model::PAYMENT_TYPE_CASH,
+                    'amount'       => $cashAmount,
+                    'created_by'   => Auth::id(),
+                ]);
+                $cashAccount = \App\Models\Account::where('type', 'cash')->where('is_active', true)->first();
+                if ($cashAccount) {
+                    $cashAccount->recordInvoicePayment($cashAmount, $invoice->id, 'Cash payment: ' . $invoiceRef);
+                }
+            }
+
+            if ($bankAmount > 0) {
+                InvoicePayment::create([
+                    'invoice_id'   => $invoice->id,
+                    'customer_id'  => $invoice->customer_id,
+                    'date'         => $paymentDate,
+                    'payment_type' => $this->model::PAYMENT_TYPE_BANK,
+                    'amount'       => $bankAmount,
+                    'bank_info'    => $invoice->bank_info ?? [],
+                    'created_by'   => Auth::id(),
+                ]);
+                $accountId = $data['bank_info']['bank_name'] ?? null;
+                if ($accountId) {
+                    $bankAcc = \App\Models\Account::find($accountId);
+                    if ($bankAcc) {
+                        $bankAcc->recordInvoicePayment($bankAmount, $invoice->id, 'Bank payment: ' . $invoiceRef);
                     }
                 }
+            }
+
+            if ($balanceAmount > 0) {
+                InvoicePayment::create([
+                    'invoice_id'   => $invoice->id,
+                    'customer_id'  => $invoice->customer_id,
+                    'date'         => $paymentDate,
+                    'payment_type' => $this->model::PAYMENT_TYPE_BALANCE,
+                    'amount'       => $balanceAmount,
+                    'created_by'   => Auth::id(),
+                ]);
             }
 
             $total = $gross_total;
@@ -448,9 +469,10 @@ class InvoiceService extends BaseService
             $invoice->discount_amount = $total_discount;
             $invoice->total = $total + $total_tax + $invoice->additional_charge_amount;
 
-            // Update status
-            if ($data['payment_type'] == $this->model::PAYMENT_TYPE_CASH && $data['total_paid'] > 0) {
-                if ($data['total_paid'] >= $total) {
+            // Update status based on combined total paid
+            if ($totalPaid > 0) {
+                $invoiceFinalTotal = $total + $total_tax + $invoice->additional_charge_amount;
+                if ($totalPaid >= $invoiceFinalTotal) {
                     $invoice->status = $this->model::STATUS_PAID;
                 } else {
                     $invoice->status = $this->model::STATUS_PARTIALLY_PAID;
@@ -463,6 +485,80 @@ class InvoiceService extends BaseService
             }
 
             $invoice->save();
+
+            // ── Free items ────────────────────────────────────────────────
+            if (!$id && !empty($data['free_items'])) {
+                $freeNoteParts = [];
+
+                foreach ($data['free_items'] as $freeItem) {
+                    $freeProductId  = $freeItem['product_id'] ?? null;
+                    $freeQty        = (int) ($freeItem['quantity'] ?? 0);
+                    if (!$freeProductId || $freeQty < 1) continue;
+
+                    $freeProduct = $this->productService->get($freeProductId);
+                    if (!$freeProduct) continue;
+
+                    // Save as invoice item with is_free = true, price = 0
+                    $freeInvoiceItem = new InvoiceItem();
+                    $freeInvoiceItem->invoice_id      = $invoice->id;
+                    $freeInvoiceItem->product_id      = $freeProduct->id;
+                    $freeInvoiceItem->product_stock_id = $freeItem['product_stock_id'] ?? null;
+                    $freeInvoiceItem->product_name    = $freeProduct->name;
+                    $freeInvoiceItem->sku             = $freeProduct->sku;
+                    $freeInvoiceItem->quantity        = $freeQty;
+                    $freeInvoiceItem->price           = 0;
+                    $freeInvoiceItem->sub_total       = 0;
+                    $freeInvoiceItem->discount        = 0;
+                    $freeInvoiceItem->discount_type   = 'percent';
+                    $freeInvoiceItem->is_free         = true;
+                    $freeInvoiceItem->save();
+
+                    // Deduct stock (same warehouse)
+                    $warehouseId = $data['warehouse_id'] ?? $invoice->warehouse_id;
+                    $freeStockRow = ProductStock::where('product_id', $freeProduct->id)
+                        ->where('warehouse_id', $warehouseId)
+                        ->first();
+
+                    if ($freeStockRow) {
+                        $freeStockRow->update(['quantity' => max(0, $freeStockRow->quantity - $freeQty)]);
+                        $this->productStockHistoryCreate(
+                            $freeStockRow->id,
+                            $freeStockRow->warehouse_id,
+                            $freeStockRow->product_id,
+                            Invoice::class,
+                            $invoice->id,
+                            $freeQty,
+                            ProductStockHistory::TYPE_OUT,
+                            ProductStockHistory::ACTION_FROM_FREE_ITEM,
+                            true,
+                            'Free item — Invoice #' . ($invoice->token ?? $invoice->id)
+                        );
+                    }
+
+                    $freeProduct->decrement('stock', $freeQty);
+                    $freeNoteParts[] = $freeQty . '× ' . $freeProduct->name;
+                }
+
+                // Auto-append to invoice notes
+                if (!empty($freeNoteParts)) {
+                    $freeNote = 'Free items: ' . implode(', ', $freeNoteParts);
+                    $invoice->notes = trim(($invoice->notes ?? '') . "\n" . $freeNote);
+                    $invoice->save();
+                }
+            }
+
+            // Update customer opening_balance (new invoices only)
+            // Deduct: balance_amount the customer used + any remaining unpaid due
+            if (!$id && $invoice->customer_id) {
+                $invoiceCustomer = \App\Models\Customer::find($invoice->customer_id);
+                if ($invoiceCustomer) {
+                    $due              = max(0, $invoice->total - $invoice->total_paid);
+                    $totalDeduction   = $balanceAmount + $due;
+                    if ($totalDeduction != 0) {
+                        $invoiceCustomer->decrement('opening_balance', $totalDeduction);
+                    }
+                }
+            }
 
             DB::commit();
             return $invoice;
@@ -965,6 +1061,10 @@ class InvoiceService extends BaseService
                     $productStock->update([
                         'stock' => $productStock->stock - $item['quantity']
                     ]);
+
+                    $this->deductSubProductStocks($productStock, $stock?->warehouse_id, $item['quantity'], $id);
+                    $this->deductCartonStock($productStock, $stock?->warehouse_id, $item['quantity'], $id);
+
                     $wooStores = getConnectedWooCommerceStores();
                     if($wooStores->isNotEmpty())
                         {
@@ -981,6 +1081,74 @@ class InvoiceService extends BaseService
         }
     }
 
+
+    private function deductSubProductStocks(Product $parentProduct, ?int $warehouseId, int $soldQty, $invoiceId): void
+    {
+        foreach ($parentProduct->subProducts as $sub) {
+            $deductQty = $soldQty * (int) $sub->pivot->quantity;
+
+            if ($warehouseId) {
+                $subStock = ProductStock::where('product_id', $sub->id)
+                    ->where('warehouse_id', $warehouseId)
+                    ->first();
+
+                if ($subStock) {
+                    $subStock->update(['quantity' => max(0, $subStock->quantity - $deductQty)]);
+                    $this->productStockHistoryCreate(
+                        $subStock->id,
+                        $subStock->warehouse_id,
+                        $subStock->product_id,
+                        Invoice::class,
+                        $invoiceId,
+                        $deductQty,
+                        ProductStockHistory::TYPE_OUT,
+                        ProductStockHistory::ACTION_FROM_INVOICE
+                    );
+                }
+            }
+
+            $sub->update(['stock' => max(0, $sub->stock - $deductQty)]);
+        }
+    }
+
+    private function deductCartonStock(Product $product, ?int $warehouseId, int $soldQty, $invoiceId): void
+    {
+        $carton = $product->carton;
+        if (!$carton || !$carton->carton_product_id || $carton->qty_per_carton < 1) {
+            return;
+        }
+
+        $cartonsToDeduct = intdiv($soldQty, $carton->qty_per_carton);
+        if ($cartonsToDeduct < 1) {
+            return;
+        }
+
+        $cartonProduct = Product::find($carton->carton_product_id);
+        if (!$cartonProduct) {
+            return;
+        }
+
+        if ($warehouseId) {
+            $cartonStock = ProductStock::where('product_id', $cartonProduct->id)
+                ->where('warehouse_id', $warehouseId)
+                ->first();
+            if ($cartonStock) {
+                $cartonStock->update(['quantity' => max(0, $cartonStock->quantity - $cartonsToDeduct)]);
+                $this->productStockHistoryCreate(
+                    $cartonStock->id,
+                    $cartonStock->warehouse_id,
+                    $cartonStock->product_id,
+                    Invoice::class,
+                    $invoiceId,
+                    $cartonsToDeduct,
+                    ProductStockHistory::TYPE_OUT,
+                    ProductStockHistory::ACTION_FROM_INVOICE
+                );
+            }
+        }
+
+        $cartonProduct->update(['stock' => max(0, $cartonProduct->stock - $cartonsToDeduct)]);
+    }
 
     private function stockPlusUpdate($items, $id)
     {

@@ -52,6 +52,9 @@ __webpack_require__.r(__webpack_exports__);
     this.stock_alert_quantity = this.product.stock_alert_quantity;
   },
   methods: {
+    clampQty: function clampQty(item, key) {
+      if (item[key] < 0) item[key] = 0;
+    },
     checkDuplicate: function checkDuplicate(index, e) {
       var id = e.target.value;
       var is_duplicate = this.items.filter(function (item) {
@@ -213,9 +216,12 @@ var render = function render() {
     })]), _vm._v(" "), _c("td", [_c("input", {
       directives: [{
         name: "model",
-        rawName: "v-model",
+        rawName: "v-model.number",
         value: item.quantity,
-        expression: "item.quantity"
+        expression: "item.quantity",
+        modifiers: {
+          number: true
+        }
       }],
       staticClass: "form-control",
       attrs: {
@@ -228,9 +234,14 @@ var render = function render() {
         value: item.quantity
       },
       on: {
-        input: function input($event) {
+        input: [function ($event) {
           if ($event.target.composing) return;
-          _vm.$set(item, "quantity", $event.target.value);
+          _vm.$set(item, "quantity", _vm._n($event.target.value));
+        }, function ($event) {
+          return _vm.clampQty(item, "quantity");
+        }],
+        blur: function blur($event) {
+          return _vm.$forceUpdate();
         }
       }
     })]), _vm._v(" "), _c("td", [_c("input", {

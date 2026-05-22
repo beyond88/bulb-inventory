@@ -62,28 +62,31 @@ $authUser = auth()->guard('customer')->check();
 {{--    Loop area--}}
     @if ($invoice->items)
         @foreach ($invoice->items as $item)
-        <tr>
-            <td class="" style="border-left: 1px solid #333; border-right: 1px solid #333; text-align: left">
-               {{ $item->product_name ?? '' }}
+        <tr @if($item->is_free) style="background:#fffde7;" @endif>
+            <td style="border-left:1px solid #333;border-right:1px solid #333;text-align:left;">
+                {{ $item->product_name ?? '' }}
+                @if($item->is_free) <strong>[FREE]</strong> @endif
                 @if($item->product?->is_variant != null && $item->product->is_variant == 1 && isset($item->productStock))
                     ({{ __("custom.variant") }}: {{optional(optional($item->productStock)->variation)->name ?? ''}})
                 @endif
-                <div style="font-size: 10px; color: #555;">
+                <div style="font-size:10px;color:#555;">
                     @if($item->product?->brand?->name) <span>{{ __('custom.brand') }}: {{ $item->product->brand->name }}</span> @endif
                     @if($item->product?->parts_no) <span>{{ __('custom.parts_no') }}: {{ $item->product->parts_no }}</span> @endif
                     @if($item->product?->model) <span>{{ __('custom.model') }}: {{ $item->product->model }}</span> @endif
                 </div>
             </td>
-            <td class="" style="border-right: 1px solid #333; text-align: center">
-                {{ currencySymbol().make2decimal($item->price) ?? '' }}
+            <td style="border-right:1px solid #333;text-align:center;">
+                @if($item->is_free) FREE @else {{ currencySymbol().make2decimal($item->price) }} @endif
             </td>
-            <td class="" style="border-right: 1px solid #333; text-align: center">
+            <td style="border-right:1px solid #333;text-align:center;">
                 {{ $item->quantity }} {{ optional($item->product?->weight_unit)->name ?? '' }}
             </td>
-            <td class="" style="border-right: 1px solid #333; text-align: center">
+            <td style="border-right:1px solid #333;text-align:center;">
                 {{ $item->productStock->batch ?? '' }}
             </td>
-            <td class="  " style="border-right: 1px solid #333; text-align: right"> {{ currencySymbol().make2decimal($item->sub_total) ?? '' }}</td>
+            <td style="border-right:1px solid #333;text-align:right;">
+                @if($item->is_free) — @else {{ currencySymbol().make2decimal($item->sub_total) }} @endif
+            </td>
         </tr>
         @endforeach
     @endif
@@ -107,6 +110,19 @@ $authUser = auth()->guard('customer')->check();
         <td colspan="3" style="text-align: right; font-weight: bold">{{ __('custom.total') }}</td>
         <td colspan="3" style="text-align: right; font-weight: bold">{{ currencySymbol().make2decimal($invoice->total) }}</td>
     </tr>
+    @php
+        $thermalPaymentLabels = ['cash'=>'Cash','bank'=>'Bank','online'=>'Online','balance'=>'Current Balance','combined'=>'Combined'];
+    @endphp
+    @foreach($invoice->payments->where('amount', '>', 0) as $tp)
+    <tr>
+        <td colspan="3" style="text-align:right;font-weight:bold;">
+            {{ $thermalPaymentLabels[strtolower($tp->payment_type)] ?? ucfirst($tp->payment_type) }}
+        </td>
+        <td colspan="3" style="text-align:right;font-weight:bold;">
+            {{ currencySymbol().make2decimal($tp->amount) }}
+        </td>
+    </tr>
+    @endforeach
     <tr>
         <td colspan="3" style="text-align: right; font-weight: bold">{{ __('custom.total_paid') }}</td>
         <td colspan="3" style="text-align: right; font-weight: bold">{{ currencySymbol().make2decimal($invoice->total_paid) }}</td>

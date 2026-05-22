@@ -46,6 +46,10 @@ Route::namespace('Admin')->prefix('admin')->as('admin.')->middleware(['auth', 'i
 
     Route::get('warehouses/{warehouse}/show-storage-store-and-out', 'Warehouse\WarehousesController@showStorageStoreAndOut')->name('warehouses.show-storage-store-and-out');
 
+    // Warehouse Transfer
+    Route::get('warehouse-transfers/create', 'Warehouse\WarehouseTransferController@create')->name('warehouse-transfers.create');
+    Route::post('warehouse-transfers', 'Warehouse\WarehouseTransferController@store')->name('warehouse-transfers.store');
+
     // BRAND
     Route::resource('brands', Brand\BrandsController::class);
     Route::post('brands/import', 'Brand\BrandsController@import')->name('brands.import');

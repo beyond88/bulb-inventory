@@ -86,11 +86,13 @@ class Invoice extends Model
     public const DISCOUNT_FIXED = 'fixed';
     public const DISCOUNT_PERCENT = 'percent';
 
-    public const PAYMENT_TYPE_CASH = 'cash';
-    public const PAYMENT_TYPE_ONLINE = 'online';
-    public const PAYMENT_TYPE_PAYPAL = 'paypal';
-    public const PAYMENT_TYPE_STRIPE = 'stripe';
-    public const PAYMENT_TYPE_BANK = 'bank';
+    public const PAYMENT_TYPE_CASH     = 'cash';
+    public const PAYMENT_TYPE_ONLINE   = 'online';
+    public const PAYMENT_TYPE_PAYPAL   = 'paypal';
+    public const PAYMENT_TYPE_STRIPE   = 'stripe';
+    public const PAYMENT_TYPE_BANK     = 'bank';
+    public const PAYMENT_TYPE_BALANCE  = 'balance';
+    public const PAYMENT_TYPE_COMBINED = 'combined';
 
     public const DELIVERY_STATUS_PENDING = 'pending';
     public const DELIVERY_STATUS_PROCESSING = 'processing';

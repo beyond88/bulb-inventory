@@ -47,6 +47,7 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
       localCustomers: [],
       localCategories: [],
       select2Key: 0,
+      selectedCustomerData: null,
       formData: {
         warehouse_id: this.warehouse_id,
         payment_type: "cash",
@@ -56,6 +57,10 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
           full_name: "",
           phone: ""
         },
+        cash_amount: 0,
+        bank_amount: 0,
+        balance_amount: 0,
+        total_paid: 0,
         bank_info: {
           bank_name: "",
           ac_no: "",
@@ -93,16 +98,15 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
         tax: 0,
         discount: 0,
         discount_type: "",
-        // percent, fixed
-        total_paid: 0,
         coupon: {
           code: "",
           discount: 0,
-          discount_type: "percent" // percent, fixed
+          discount_type: "percent"
         },
-
         additional_charge_name: "",
-        additional_charge_amount: 0
+        additional_charge_amount: 0,
+        enable_free_items: false,
+        free_items: []
       }
     };
   },
@@ -153,22 +157,6 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
       },
       immediate: true,
       deep: true
-    },
-    'formData.payment_type': function formDataPayment_type(newVal) {
-      if (newVal === 'cash') {
-        if (this.cashAccount) {
-          this.formData.bank_info.bank_name = this.cashAccount.id;
-        }
-        // hide bank fields for cash
-        this.formData.bank_info.ac_no = '';
-        this.formData.bank_info.t_no = '';
-        this.formData.bank_info.date = '';
-      }
-      if (newVal === 'bank') {
-        if (!this.formData.bank_info.bank_name && this.bankAccounts.length > 0) {
-          this.formData.bank_info.bank_name = this.bankAccounts[0].id;
-        }
-      }
     }
   },
   computed: {
@@ -201,6 +189,27 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
       return this.accounts.filter(function (account) {
         return account.type !== 'cash';
       });
+    },
+    bankAmountEntered: function bankAmountEntered() {
+      return (parseFloat(this.formData.bank_amount) || 0) > 0;
+    },
+    customerCurrentBalance: function customerCurrentBalance() {
+      if (!this.selectedCustomerData) return 0;
+      return parseFloat(this.selectedCustomerData.opening_balance) || 0;
+    },
+    totalPaid: function totalPaid() {
+      var cash = parseFloat(this.formData.cash_amount) || 0;
+      var bank = parseFloat(this.formData.bank_amount) || 0;
+      var balance = parseFloat(this.formData.balance_amount) || 0;
+      return cash + bank + balance;
+    },
+    invoiceDue: function invoiceDue() {
+      var due = parseFloat(this.calculateTotalWithTax()) - this.totalPaid;
+      return due > 0 ? due : 0;
+    },
+    balanceAfterInvoice: function balanceAfterInvoice() {
+      var balanceUsed = parseFloat(this.formData.balance_amount) || 0;
+      return this.customerCurrentBalance - balanceUsed - this.invoiceDue;
     }
   },
   methods: {
@@ -341,6 +350,7 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
         return item.id == id;
       });
       if (!customer) return;
+      this.selectedCustomerData = customer;
 
       // Set billing address
       this.formData.billing = {
@@ -542,47 +552,44 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
     },
     submitInvoice: function submitInvoice() {
       var _this11 = this;
-      this.isSubmitting = true;
-      if (this.formData.payment_type != "bank") {
-        axios__WEBPACK_IMPORTED_MODULE_1___default().post("/admin/invoices", this.formData).then(function (res) {
-          window.location.href = "/admin/invoices/" + res.data.invoice;
-        })["catch"](function (err) {
-          if (err.response.data.success == false) {
-            _this11.isExistsValidationErrors = 0;
-            _this11.$swal("Error!!!", "Some thing went wrong!", "error");
-          } else {
-            _this11.validationErrors = err.response.data;
-            _this11.isExistsValidationErrors = Object.keys(_this11.validationErrors.errors).length;
-            _this11.$swal("Error!!!", "Some thing went wrong!", "error");
-          }
-        })["finally"](function () {
-          _this11.isSubmitting = false;
-        });
-      } else if ((this.formData.payment_type == "bank" || this.formData.payment_type == "online") && this.formData.bank_info.ac_no != "" && this.formData.bank_info.t_no != "" && (this.formData.payment_type == "bank" || this.formData.payment_type == "online" && this.formData.bank_info.bank_name != "")) {
-        axios__WEBPACK_IMPORTED_MODULE_1___default().post("/admin/invoices", this.formData).then(function (res) {
-          window.location.href = "/admin/invoices/" + res.data.invoice;
-        })["catch"](function (err) {
-          if (err.response.data.success == false) {
-            _this11.isExistsValidationErrors = 0;
-            _this11.$swal("Error!!!", "Some thing went wrong!", "error");
-          } else {
-            _this11.validationErrors = err.response.data;
-            _this11.isExistsValidationErrors = Object.keys(_this11.validationErrors.errors).length;
-            _this11.$swal("Error!!!", "Some thing went wrong!", "error");
-          }
-        })["finally"](function () {
-          _this11.isSubmitting = false;
-        });
-      } else {
-        this.isSubmitting = false;
-        var message = "Please fill up all fields!";
-        if (this.formData.payment_type == "online") {
-          message = "Please fill up (Bank Name, Account Number, Transaction No) fields!";
-        } else if (this.formData.payment_type == "bank") {
-          message = "Please fill up (Account Number, Transaction No) fields!";
+      // Validate bank fields when bank amount is used
+      if (this.formData.bank_amount > 0) {
+        if (!this.formData.bank_info.bank_name) {
+          this.$swal("Error!", "Please select a bank account.", "warning");
+          return;
         }
-        alert(message);
       }
+
+      // Validate balance amount does not exceed available balance
+      if (this.formData.balance_amount > this.customerCurrentBalance) {
+        this.$swal("Error!", "Balance amount cannot exceed available balance.", "warning");
+        return;
+      }
+
+      // Derive total_paid and payment_type before submitting
+      this.formData.total_paid = this.totalPaid;
+      var hasCash = (parseFloat(this.formData.cash_amount) || 0) > 0;
+      var hasBank = (parseFloat(this.formData.bank_amount) || 0) > 0;
+      var hasBalance = (parseFloat(this.formData.balance_amount) || 0) > 0;
+      var count = [hasCash, hasBank, hasBalance].filter(Boolean).length;
+      if (count > 1) this.formData.payment_type = 'combined';else if (hasCash) this.formData.payment_type = 'cash';else if (hasBank) this.formData.payment_type = 'bank';else if (hasBalance) this.formData.payment_type = 'balance';else this.formData.payment_type = 'cash';
+      this.isSubmitting = true;
+      axios__WEBPACK_IMPORTED_MODULE_1___default().post("/admin/invoices", this.formData).then(function (res) {
+        window.location.href = "/admin/invoices/" + res.data.invoice;
+      })["catch"](function (err) {
+        if (err.response && err.response.data) {
+          if (err.response.data.success == false) {
+            _this11.isExistsValidationErrors = 0;
+            _this11.$swal("Error!!!", "Something went wrong!", "error");
+          } else {
+            _this11.validationErrors = err.response.data;
+            _this11.isExistsValidationErrors = Object.keys(_this11.validationErrors.errors).length;
+            _this11.$swal("Error!!!", "Something went wrong!", "error");
+          }
+        }
+      })["finally"](function () {
+        _this11.isSubmitting = false;
+      });
     },
     submitDraft: function submitDraft() {
       var _this12 = this;
@@ -646,10 +653,63 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
         });
       }
     },
+    addFreeItem: function addFreeItem() {
+      this.formData.free_items.push({
+        product_id: null,
+        product_stock_id: null,
+        product_name: '',
+        search: '',
+        results: [],
+        show_dropdown: false,
+        quantity: 1
+      });
+    },
+    removeFreeItem: function removeFreeItem(idx) {
+      this.formData.free_items.splice(idx, 1);
+    },
+    searchFreeProduct: function searchFreeProduct(idx) {
+      var fi = this.formData.free_items[idx];
+      var q = fi.search.trim();
+      if (q.length < 2) {
+        fi.show_dropdown = false;
+        return;
+      }
+      axios__WEBPACK_IMPORTED_MODULE_1___default().get("/admin/app/api/product-stocks/name-sku/search/".concat(encodeURIComponent(q), "/").concat(this.warehouse_id)).then(function (res) {
+        fi.results = res.data.data || [];
+        fi.show_dropdown = fi.results.length > 0;
+      });
+    },
+    selectFreeProduct: function selectFreeProduct(idx, result) {
+      var fi = this.formData.free_items[idx];
+      fi.product_id = result.product.id;
+      fi.product_stock_id = result.id;
+      fi.product_name = result.product.name;
+      fi.search = result.product.name + ' (' + result.product.sku + ')';
+      fi.show_dropdown = false;
+      fi.results = [];
+    },
+    closeFreeDropdown: function closeFreeDropdown(idx) {
+      var _this14 = this;
+      setTimeout(function () {
+        if (_this14.formData.free_items[idx]) {
+          _this14.formData.free_items[idx].show_dropdown = false;
+        }
+      }, 200);
+    },
+    onBankAccountSelect: function onBankAccountSelect() {
+      var _this15 = this;
+      var selected = this.bankAccounts.find(function (a) {
+        return a.id == _this15.formData.bank_info.bank_name;
+      });
+      if (selected) {
+        this.formData.bank_info.ac_no = selected.account_number || '';
+      }
+    },
     btnWalkinCustomer: function btnWalkinCustomer() {
       this.formData.walkin_customer.full_name = '';
       this.formData.walkin_customer.phone = '';
       this.formData.customer_id = '';
+      this.selectedCustomerData = null;
       this.formData.billing.name = '';
       this.formData.billing.email = '';
       this.formData.billing.phone = '';
@@ -910,7 +970,16 @@ var render = function render() {
       },
       expression: "formData.customer_id"
     }
-  }) : _vm._e()], 1), _vm._v(" "), _vm.formData.is_walkin_customer ? _c("div", {
+  }) : _vm._e(), _vm._v(" "), _vm.selectedCustomerData && !_vm.formData.is_walkin_customer ? _c("div", {
+    staticClass: "mt-2"
+  }, [_c("span", {
+    staticClass: "badge",
+    "class": _vm.customerCurrentBalance >= 0 ? "badge-success" : "badge-danger",
+    staticStyle: {
+      "font-size": "0.85rem",
+      padding: "5px 10px"
+    }
+  }, [_vm._v("\n                                    Current Balance: " + _vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.customerCurrentBalance)) + "\n                                ")])]) : _vm._e()], 1), _vm._v(" "), _vm.formData.is_walkin_customer ? _c("div", {
     staticClass: "mb-3 w-100"
   }, [_c("div", {
     staticClass: "from-group"
@@ -1404,6 +1473,223 @@ var render = function render() {
       colspan: "6"
     }
   }, [_c("b", [_vm._v(_vm._s(_vm.__("custom.total")))])]), _vm._v(" "), _c("td", [_c("b", [_vm._v(_vm._s(_vm.currency_symbol) + " " + _vm._s(_vm.$formatNumber(_vm.calculateTotalWithTax())))])]), _vm._v(" "), _c("td")])])])]), _vm._v(" "), _c("div", {
+    staticStyle: {
+      "margin-top": "6px",
+      "margin-bottom": "8px"
+    }
+  }, [_c("div", {
+    staticClass: "d-flex align-items-center",
+    staticStyle: {
+      "margin-bottom": "4px"
+    }
+  }, [_c("label", {
+    staticClass: "switch mb-0 mr-2",
+    staticStyle: {
+      transform: "scale(.85)",
+      "transform-origin": "left"
+    }
+  }, [_c("input", {
+    directives: [{
+      name: "model",
+      rawName: "v-model",
+      value: _vm.formData.enable_free_items,
+      expression: "formData.enable_free_items"
+    }],
+    attrs: {
+      type: "checkbox"
+    },
+    domProps: {
+      checked: Array.isArray(_vm.formData.enable_free_items) ? _vm._i(_vm.formData.enable_free_items, null) > -1 : _vm.formData.enable_free_items
+    },
+    on: {
+      change: function change($event) {
+        var $$a = _vm.formData.enable_free_items,
+          $$el = $event.target,
+          $$c = $$el.checked ? true : false;
+        if (Array.isArray($$a)) {
+          var $$v = null,
+            $$i = _vm._i($$a, $$v);
+          if ($$el.checked) {
+            $$i < 0 && _vm.$set(_vm.formData, "enable_free_items", $$a.concat([$$v]));
+          } else {
+            $$i > -1 && _vm.$set(_vm.formData, "enable_free_items", $$a.slice(0, $$i).concat($$a.slice($$i + 1)));
+          }
+        } else {
+          _vm.$set(_vm.formData, "enable_free_items", $$c);
+        }
+      }
+    }
+  }), _vm._v(" "), _c("span", {
+    staticClass: "slider"
+  })]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8rem",
+      "font-weight": "600",
+      color: "#495057"
+    }
+  }, [_vm._v("Free Items")])]), _vm._v(" "), _vm.formData.enable_free_items ? _c("div", [_c("table", {
+    staticClass: "table table-hover table-sm table-bordered mb-1",
+    staticStyle: {
+      "font-size": ".8rem"
+    }
+  }, [_vm._m(3), _vm._v(" "), _c("tbody", _vm._l(_vm.formData.free_items, function (fi, idx) {
+    return _c("tr", {
+      key: idx
+    }, [_c("td", {
+      staticStyle: {
+        padding: "3px 4px",
+        position: "relative"
+      }
+    }, [_c("input", {
+      directives: [{
+        name: "model",
+        rawName: "v-model",
+        value: fi.search,
+        expression: "fi.search"
+      }],
+      staticClass: "form-control form-control-sm border",
+      staticStyle: {
+        "font-size": ".8rem",
+        height: "28px",
+        padding: "2px 6px"
+      },
+      attrs: {
+        type: "text",
+        placeholder: fi.product_name || "Search by name or SKU..."
+      },
+      domProps: {
+        value: fi.search
+      },
+      on: {
+        input: [function ($event) {
+          if ($event.target.composing) return;
+          _vm.$set(fi, "search", $event.target.value);
+        }, function ($event) {
+          return _vm.searchFreeProduct(idx);
+        }],
+        blur: function blur($event) {
+          return _vm.closeFreeDropdown(idx);
+        }
+      }
+    }), _vm._v(" "), fi.show_dropdown && fi.results.length ? _c("div", {
+      staticStyle: {
+        position: "absolute",
+        "z-index": "999",
+        left: "4px",
+        right: "4px",
+        top: "100%",
+        background: "#fff",
+        border: "1px solid #ced4da",
+        "border-radius": "4px",
+        "max-height": "160px",
+        "overflow-y": "auto",
+        "box-shadow": "0 2px 6px rgba(0,0,0,.12)"
+      }
+    }, _vm._l(fi.results, function (r) {
+      return _c("div", {
+        key: r.id,
+        staticStyle: {
+          padding: "4px 8px",
+          cursor: "pointer",
+          "font-size": ".78rem",
+          "border-bottom": "1px solid #f5f5f5",
+          "line-height": "1.4"
+        },
+        attrs: {
+          onmouseover: "this.style.background='#f0f4ff'",
+          onmouseout: "this.style.background='#fff'"
+        },
+        on: {
+          mousedown: function mousedown($event) {
+            $event.preventDefault();
+            return _vm.selectFreeProduct(idx, r);
+          }
+        }
+      }, [_vm._v("\n                                                        " + _vm._s(r.product.name) + " "), _c("span", {
+        staticStyle: {
+          color: "#888"
+        }
+      }, [_vm._v("(" + _vm._s(r.product.sku) + ")")])]);
+    }), 0) : _vm._e()]), _vm._v(" "), _c("td", {
+      staticStyle: {
+        padding: "3px 4px"
+      }
+    }, [_c("input", {
+      directives: [{
+        name: "model",
+        rawName: "v-model.number",
+        value: fi.quantity,
+        expression: "fi.quantity",
+        modifiers: {
+          number: true
+        }
+      }],
+      staticClass: "form-control form-control-sm text-center border",
+      staticStyle: {
+        "font-size": ".8rem",
+        height: "28px",
+        padding: "2px 4px"
+      },
+      attrs: {
+        type: "number",
+        min: "1"
+      },
+      domProps: {
+        value: fi.quantity
+      },
+      on: {
+        input: function input($event) {
+          if ($event.target.composing) return;
+          _vm.$set(fi, "quantity", _vm._n($event.target.value));
+        },
+        blur: function blur($event) {
+          return _vm.$forceUpdate();
+        }
+      }
+    })]), _vm._v(" "), _c("td", {
+      staticStyle: {
+        padding: "3px 4px",
+        "text-align": "center"
+      }
+    }, [_c("button", {
+      staticStyle: {
+        border: "1px solid #e74c3c",
+        background: "#fff",
+        color: "#e74c3c",
+        "border-radius": "4px",
+        width: "24px",
+        height: "24px",
+        padding: "0",
+        "line-height": "1",
+        "font-size": ".7rem",
+        cursor: "pointer"
+      },
+      attrs: {
+        type: "button"
+      },
+      on: {
+        click: function click($event) {
+          return _vm.removeFreeItem(idx);
+        }
+      }
+    }, [_vm._v("✕")])])]);
+  }), 0)]), _vm._v(" "), _c("button", {
+    staticStyle: {
+      "font-size": "0.75rem",
+      padding: "3px 10px",
+      border: "1px solid var(--primary-color)",
+      background: "var(--primary-color)",
+      color: "#fff",
+      "border-radius": "4px",
+      cursor: "pointer"
+    },
+    attrs: {
+      type: "button"
+    },
+    on: {
+      click: _vm.addFreeItem
+    }
+  }, [_vm._v("\n                                    + Add Free Item\n                                ")])]) : _vm._e()]), _vm._v(" "), _c("div", {
     staticClass: "form-grou"
   }, [_c("div", {
     staticClass: "row"
@@ -1450,122 +1736,164 @@ var render = function render() {
   }, [_vm._v("\n                                        " + _vm._s(_vm.__("custom.apply")) + "\n                                    ")])])])]), _vm._v(" "), _c("div", {
     staticClass: "col-sm-12 p-0"
   }, [_c("label", {
-    staticClass: "w-100",
-    attrs: {
-      "for": ""
-    }
+    staticClass: "w-100 font-weight-bold mb-2"
   }, [_vm._v(_vm._s(_vm.__("custom.payment")))]), _vm._v(" "), _c("div", {
-    staticClass: "ic-payment-method"
+    staticStyle: {
+      border: "1px solid #dee2e6",
+      "border-radius": "10px",
+      padding: "10px 12px",
+      background: "#fff",
+      "margin-bottom": "8px"
+    }
   }, [_c("div", {
-    staticClass: "payment-method mr-1"
-  }, [_c("input", {
-    directives: [{
-      name: "model",
-      rawName: "v-model",
-      value: _vm.formData.payment_type,
-      expression: "formData.payment_type"
-    }],
-    attrs: {
-      type: "radio",
-      value: "cash",
-      id: "cash",
-      name: "payment_type"
-    },
-    domProps: {
-      checked: _vm._q(_vm.formData.payment_type, "cash")
-    },
-    on: {
-      change: function change($event) {
-        return _vm.$set(_vm.formData, "payment_type", "cash");
-      }
+    staticStyle: {
+      display: "flex",
+      "align-items": "center",
+      "justify-content": "space-between",
+      "margin-bottom": "8px"
     }
-  }), _vm._v(" "), _c("label", {
-    staticClass: "radio-inline radio-image",
-    attrs: {
-      "for": "cash"
-    }
-  }, [_c("span"), _vm._v(" "), _c("img", {
+  }, [_c("img", {
+    staticStyle: {
+      height: "22px"
+    },
     attrs: {
       src: _vm.asset("admin/images/cash.png"),
-      alt: "images"
+      alt: "cash"
     }
-  })])]), _vm._v(" "), _c("div", {
-    staticClass: "payment-method mr-1"
-  }, [_c("input", {
+  }), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "500",
+      color: "#6c757d"
+    }
+  }, [_vm._v("Cash")])]), _vm._v(" "), _c("input", {
     directives: [{
       name: "model",
-      rawName: "v-model",
-      value: _vm.formData.payment_type,
-      expression: "formData.payment_type"
-    }],
-    attrs: {
-      type: "radio",
-      value: "bank",
-      id: "bank",
-      name: "payment_type"
-    },
-    domProps: {
-      checked: _vm._q(_vm.formData.payment_type, "bank")
-    },
-    on: {
-      change: function change($event) {
-        return _vm.$set(_vm.formData, "payment_type", "bank");
+      rawName: "v-model.number",
+      value: _vm.formData.cash_amount,
+      expression: "formData.cash_amount",
+      modifiers: {
+        number: true
       }
-    }
-  }), _vm._v(" "), _c("label", {
-    staticClass: "radio-inline radio-image",
-    attrs: {
-      "for": "bank"
-    }
-  }, [_c("span"), _vm._v(" "), _c("img", {
-    staticClass: "ic-paypal",
-    attrs: {
-      src: _vm.asset("admin/images/bank.png"),
-      alt: "images"
-    }
-  })])])]), _vm._v(" "), _c("div", {
-    staticClass: "from-group"
-  }, [_c("label", {
-    attrs: {
-      "for": ""
-    }
-  }, [_vm._v(_vm._s(_vm.__("custom.total_paid")))]), _vm._v(" "), _c("input", {
-    directives: [{
-      name: "model",
-      rawName: "v-model",
-      value: _vm.formData.total_paid,
-      expression: "formData.total_paid"
     }],
-    staticClass: "form-control",
+    staticStyle: {
+      width: "100%",
+      height: "36px",
+      border: "1px solid #ced4da",
+      "border-radius": "6px",
+      padding: "0 10px",
+      "font-size": ".875rem",
+      color: "#495057",
+      background: "#fff",
+      outline: "none",
+      "box-sizing": "border-box"
+    },
     attrs: {
       type: "number",
-      min: "0"
+      min: "0",
+      step: "any",
+      placeholder: "0"
     },
     domProps: {
-      value: _vm.formData.total_paid
+      value: _vm.formData.cash_amount
     },
     on: {
       input: function input($event) {
         if ($event.target.composing) return;
-        _vm.$set(_vm.formData, "total_paid", $event.target.value);
+        _vm.$set(_vm.formData, "cash_amount", _vm._n($event.target.value));
+      },
+      blur: function blur($event) {
+        return _vm.$forceUpdate();
       }
     }
-  })]), _vm._v(" "), _vm.formData.payment_type == "bank" ? _c("div", [_c("div", {
-    staticClass: "from-group"
-  }, [_c("label", {
-    attrs: {
-      "for": ""
+  })]), _vm._v(" "), _c("div", {
+    staticStyle: {
+      border: "1px solid #dee2e6",
+      "border-radius": "10px",
+      padding: "10px 12px",
+      background: "#fff",
+      "margin-bottom": "8px"
     }
-  }, [_vm._v(_vm._s(_vm.__("custom.bank_name")))]), _vm._v(" "), _c("select", {
+  }, [_c("div", {
+    staticStyle: {
+      display: "flex",
+      "align-items": "center",
+      "justify-content": "space-between",
+      "margin-bottom": "8px"
+    }
+  }, [_c("img", {
+    staticStyle: {
+      height: "22px"
+    },
+    attrs: {
+      src: _vm.asset("admin/images/bank.png"),
+      alt: "bank"
+    }
+  }), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "500",
+      color: "#6c757d"
+    }
+  }, [_vm._v("Bank")])]), _vm._v(" "), _c("input", {
+    directives: [{
+      name: "model",
+      rawName: "v-model.number",
+      value: _vm.formData.bank_amount,
+      expression: "formData.bank_amount",
+      modifiers: {
+        number: true
+      }
+    }],
+    staticStyle: {
+      width: "100%",
+      height: "36px",
+      border: "1px solid #ced4da",
+      "border-radius": "6px",
+      padding: "0 10px",
+      "font-size": ".875rem",
+      color: "#495057",
+      background: "#fff",
+      outline: "none",
+      "box-sizing": "border-box"
+    },
+    attrs: {
+      type: "number",
+      min: "0",
+      step: "any",
+      placeholder: "0"
+    },
+    domProps: {
+      value: _vm.formData.bank_amount
+    },
+    on: {
+      input: function input($event) {
+        if ($event.target.composing) return;
+        _vm.$set(_vm.formData, "bank_amount", _vm._n($event.target.value));
+      },
+      blur: function blur($event) {
+        return _vm.$forceUpdate();
+      }
+    }
+  }), _vm._v(" "), _vm.formData.bank_amount > 0 ? _c("div", {
+    staticStyle: {
+      "margin-top": "10px",
+      "border-top": "1px solid #f0f0f0",
+      "padding-top": "8px"
+    }
+  }, [_vm._m(4), _vm._v(" "), _c("select", {
     directives: [{
       name: "model",
       rawName: "v-model",
       value: _vm.formData.bank_info.bank_name,
       expression: "formData.bank_info.bank_name"
     }],
-    staticClass: "form-control",
+    staticClass: "form-control form-control-sm mb-2",
+    "class": {
+      "is-invalid": _vm.bankAmountEntered && !_vm.formData.bank_info.bank_name
+    },
     on: {
-      change: function change($event) {
+      change: [function ($event) {
         var $$selectedVal = Array.prototype.filter.call($event.target.options, function (o) {
           return o.selected;
         }).map(function (o) {
@@ -1573,35 +1901,43 @@ var render = function render() {
           return val;
         });
         _vm.$set(_vm.formData.bank_info, "bank_name", $event.target.multiple ? $$selectedVal : $$selectedVal[0]);
-      }
+      }, _vm.onBankAccountSelect]
     }
   }, [_c("option", {
     attrs: {
       value: ""
     }
-  }, [_vm._v(_vm._s(_vm.__("custom.select_account")))]), _vm._v(" "), _vm._l(_vm.bankAccounts, function (account) {
+  }, [_vm._v("— Select Bank Account —")]), _vm._v(" "), _vm._l(_vm.bankAccounts, function (a) {
     return _c("option", {
-      key: account.id,
+      key: a.id,
       domProps: {
-        value: account.id
+        value: a.id
       }
-    }, [_vm._v(_vm._s(account.name))]);
-  })], 2)]), _vm._v(" "), _c("div", {
-    staticClass: "from-group"
-  }, [_c("label", {
-    attrs: {
-      "for": ""
+    }, [_vm._v("\n                                            " + _vm._s(a.name) + _vm._s(a.bank_name ? " — " + a.bank_name : "") + _vm._s(a.account_number ? " (" + a.account_number + ")" : "") + "\n                                        ")]);
+  })], 2), _vm._v(" "), _vm.bankAmountEntered && !_vm.formData.bank_info.bank_name ? _c("div", {
+    staticClass: "invalid-feedback d-block mb-1",
+    staticStyle: {
+      "font-size": ".75rem"
     }
-  }, [_vm._v(_vm._s(_vm.__("custom.account_number")))]), _vm._v(" "), _c("input", {
+  }, [_vm._v("\n                                        Please select a bank account.\n                                    ")]) : _vm._e(), _vm._v(" "), _c("label", {
+    staticStyle: {
+      "font-size": ".75rem",
+      "font-weight": "600",
+      color: "#6c757d",
+      "margin-bottom": "3px",
+      display: "block"
+    }
+  }, [_vm._v("Account Number")]), _vm._v(" "), _c("input", {
     directives: [{
       name: "model",
       rawName: "v-model",
       value: _vm.formData.bank_info.ac_no,
       expression: "formData.bank_info.ac_no"
     }],
-    staticClass: "form-control",
+    staticClass: "form-control form-control-sm mb-2",
     attrs: {
-      type: "text"
+      type: "text",
+      placeholder: "Auto-filled on account select"
     },
     domProps: {
       value: _vm.formData.bank_info.ac_no
@@ -1612,22 +1948,25 @@ var render = function render() {
         _vm.$set(_vm.formData.bank_info, "ac_no", $event.target.value);
       }
     }
-  })]), _vm._v(" "), _c("div", {
-    staticClass: "from-group"
-  }, [_c("label", {
-    attrs: {
-      "for": ""
+  }), _vm._v(" "), _c("label", {
+    staticStyle: {
+      "font-size": ".75rem",
+      "font-weight": "600",
+      color: "#6c757d",
+      "margin-bottom": "3px",
+      display: "block"
     }
-  }, [_vm._v(_vm._s(_vm.__("custom.transaction_no")))]), _vm._v(" "), _c("input", {
+  }, [_vm._v("Transaction No")]), _vm._v(" "), _c("input", {
     directives: [{
       name: "model",
       rawName: "v-model",
       value: _vm.formData.bank_info.t_no,
       expression: "formData.bank_info.t_no"
     }],
-    staticClass: "form-control",
+    staticClass: "form-control form-control-sm mb-2",
     attrs: {
-      type: "text"
+      type: "text",
+      placeholder: _vm.__("custom.transaction_no")
     },
     domProps: {
       value: _vm.formData.bank_info.t_no
@@ -1638,16 +1977,19 @@ var render = function render() {
         _vm.$set(_vm.formData.bank_info, "t_no", $event.target.value);
       }
     }
-  })]), _vm._v(" "), _c("div", {
-    staticClass: "from-group mt-3 mb-3"
-  }, [_c("label", {
-    attrs: {
-      "for": ""
+  }), _vm._v(" "), _c("label", {
+    staticStyle: {
+      "font-size": ".75rem",
+      "font-weight": "600",
+      color: "#6c757d",
+      "margin-bottom": "3px",
+      display: "block"
     }
-  }, [_vm._v(_vm._s(_vm.__("custom.transaction_date")))]), _vm._v(" "), _c("datepicker", {
+  }, [_vm._v("Transaction Date")]), _vm._v(" "), _c("datepicker", {
     attrs: {
-      "input-class": "form-control",
-      format: "yyyy-MM-dd"
+      "input-class": "form-control form-control-sm",
+      format: "yyyy-MM-dd",
+      placeholder: _vm.__("custom.transaction_date")
     },
     model: {
       value: _vm.formData.bank_info.date,
@@ -1656,7 +1998,225 @@ var render = function render() {
       },
       expression: "formData.bank_info.date"
     }
-  })], 1)]) : _vm._e()]), _vm._v(" "), _c("div", {
+  })], 1) : _vm._e()]), _vm._v(" "), _vm.selectedCustomerData && !_vm.formData.is_walkin_customer && _vm.customerCurrentBalance > 0 ? _c("div", {
+    staticStyle: {
+      border: "1.5px solid #28aaa9",
+      "border-radius": "10px",
+      padding: "10px 12px",
+      background: "#f0fdf8",
+      "margin-bottom": "8px"
+    }
+  }, [_c("div", {
+    staticStyle: {
+      display: "flex",
+      "align-items": "center",
+      "justify-content": "space-between",
+      "margin-bottom": "8px"
+    }
+  }, [_vm._m(5), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".75rem",
+      color: "#6c757d"
+    }
+  }, [_vm._v("\n                                        Available: " + _vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.customerCurrentBalance)) + "\n                                    ")])]), _vm._v(" "), _c("input", {
+    directives: [{
+      name: "model",
+      rawName: "v-model.number",
+      value: _vm.formData.balance_amount,
+      expression: "formData.balance_amount",
+      modifiers: {
+        number: true
+      }
+    }],
+    staticStyle: {
+      width: "100%",
+      height: "36px",
+      border: "1px solid #ced4da",
+      "border-radius": "6px",
+      padding: "0 10px",
+      "font-size": ".875rem",
+      color: "#495057",
+      background: "#fff",
+      outline: "none",
+      "box-sizing": "border-box"
+    },
+    attrs: {
+      type: "number",
+      min: "0",
+      max: _vm.customerCurrentBalance,
+      step: "any",
+      placeholder: "0"
+    },
+    domProps: {
+      value: _vm.formData.balance_amount
+    },
+    on: {
+      input: function input($event) {
+        if ($event.target.composing) return;
+        _vm.$set(_vm.formData, "balance_amount", _vm._n($event.target.value));
+      },
+      blur: function blur($event) {
+        return _vm.$forceUpdate();
+      }
+    }
+  }), _vm._v(" "), _vm.formData.balance_amount > _vm.customerCurrentBalance ? _c("small", {
+    staticStyle: {
+      color: "#dc3545",
+      "margin-top": "4px",
+      display: "block",
+      "font-size": ".75rem"
+    }
+  }, [_vm._v("\n                                    Cannot exceed available balance.\n                                ")]) : _vm._e()]) : _vm._e(), _vm._v(" "), _vm.cartNotEmpty ? _c("div", {
+    staticStyle: {
+      border: "1px solid #dee2e6",
+      "border-radius": "10px",
+      overflow: "hidden",
+      "margin-top": "10px"
+    }
+  }, [_c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "8px 12px",
+      background: "#f8f9fa",
+      "border-bottom": "1px solid #dee2e6"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      color: "#495057"
+    }
+  }, [_vm._v("Invoice Total")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600",
+      color: "#212529"
+    }
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.calculateTotalWithTax())))])]), _vm._v(" "), _vm.formData.cash_amount > 0 ? _c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "7px 12px",
+      background: "#fff",
+      "border-bottom": "1px solid #f3f3f3"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      color: "#6c757d"
+    }
+  }, [_vm._v("Cash")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "500",
+      color: "#28aaa9"
+    }
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.formData.cash_amount)))])]) : _vm._e(), _vm._v(" "), _vm.formData.bank_amount > 0 ? _c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "7px 12px",
+      background: "#fff",
+      "border-bottom": "1px solid #f3f3f3"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      color: "#6c757d"
+    }
+  }, [_vm._v("Bank")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "500",
+      color: "#28aaa9"
+    }
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.formData.bank_amount)))])]) : _vm._e(), _vm._v(" "), _vm.formData.balance_amount > 0 ? _c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "7px 12px",
+      background: "#fff",
+      "border-bottom": "1px solid #f3f3f3"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      color: "#6c757d"
+    }
+  }, [_vm._v("Balance Used")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "500",
+      color: "#28aaa9"
+    }
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.formData.balance_amount)))])]) : _vm._e(), _vm._v(" "), _c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "8px 12px",
+      background: "#eef2ff",
+      "border-top": "1px solid #d8deff",
+      "border-bottom": "1px solid #d8deff"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600",
+      color: "#212529"
+    }
+  }, [_vm._v("Total Paid")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600",
+      color: "#28aaa9"
+    }
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.totalPaid)))])]), _vm._v(" "), _c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "8px 12px",
+      background: "#fff5f5",
+      "border-bottom": "1px solid #fce8e8"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      color: "#6c757d"
+    }
+  }, [_vm._v("Due")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600"
+    },
+    style: _vm.invoiceDue > 0 ? "color:#dc3545" : "color:#28aaa9"
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.invoiceDue)))])]), _vm._v(" "), _vm.selectedCustomerData && !_vm.formData.is_walkin_customer ? _c("div", {
+    staticStyle: {
+      display: "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      padding: "8px 12px",
+      background: "#fff",
+      "border-top": "1px solid #dee2e6"
+    }
+  }, [_c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600",
+      color: "#212529"
+    }
+  }, [_vm._v("Remaining Balance")]), _vm._v(" "), _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600"
+    },
+    style: _vm.balanceAfterInvoice >= 0 ? "color:#28aaa9" : "color:#dc3545"
+  }, [_vm._v(_vm._s(_vm.currency_symbol) + _vm._s(_vm.$formatNumber(_vm.balanceAfterInvoice)))])]) : _vm._e()]) : _vm._e()]), _vm._v(" "), _c("div", {
     staticClass: "form-grou"
   }, [_c("label", {
     attrs: {
@@ -1784,7 +2344,7 @@ var render = function render() {
     staticClass: "modal-header"
   }, [_c("h5", {
     staticClass: "modal-title"
-  }, [_vm._v(_vm._s(_vm.__("custom.billing_info")))]), _vm._v(" "), _vm._m(3)]), _vm._v(" "), _c("div", {
+  }, [_vm._v(_vm._s(_vm.__("custom.billing_info")))]), _vm._v(" "), _vm._m(6)]), _vm._v(" "), _c("div", {
     staticClass: "modal-body"
   }, [_c("div", {
     staticClass: "row"
@@ -2064,7 +2624,7 @@ var render = function render() {
     staticClass: "modal-header"
   }, [_c("h5", {
     staticClass: "modal-title"
-  }, [_vm._v(_vm._s(_vm.__("custom.shipping_info")))]), _vm._v(" "), _vm._m(4)]), _vm._v(" "), _c("div", {
+  }, [_vm._v(_vm._s(_vm.__("custom.shipping_info")))]), _vm._v(" "), _vm._m(7)]), _vm._v(" "), _c("div", {
     staticClass: "modal-body"
   }, [_c("div", {
     staticClass: "row"
@@ -2356,6 +2916,61 @@ var staticRenderFns = [function () {
 }, function () {
   var _vm = this,
     _c = _vm._self._c;
+  return _c("thead", [_c("tr", [_c("th", {
+    staticStyle: {
+      padding: "4px 6px",
+      "font-weight": "600"
+    }
+  }, [_vm._v("Item")]), _vm._v(" "), _c("th", {
+    staticStyle: {
+      width: "80px",
+      padding: "4px 6px",
+      "font-weight": "600",
+      "text-align": "center"
+    }
+  }, [_vm._v("Qty")]), _vm._v(" "), _c("th", {
+    staticStyle: {
+      width: "32px",
+      padding: "4px 6px"
+    }
+  })])]);
+}, function () {
+  var _vm = this,
+    _c = _vm._self._c;
+  return _c("label", {
+    staticStyle: {
+      "font-size": ".75rem",
+      "font-weight": "600",
+      color: "#6c757d",
+      "margin-bottom": "3px",
+      display: "block"
+    }
+  }, [_vm._v("\n                                        Bank Account "), _c("span", {
+    staticStyle: {
+      color: "#dc3545"
+    }
+  }, [_vm._v("*")])]);
+}, function () {
+  var _vm = this,
+    _c = _vm._self._c;
+  return _c("span", {
+    staticStyle: {
+      "font-size": ".8125rem",
+      "font-weight": "600",
+      color: "#28aaa9",
+      display: "flex",
+      "align-items": "center",
+      gap: "5px"
+    }
+  }, [_c("i", {
+    staticClass: "fas fa-wallet",
+    staticStyle: {
+      "font-size": ".8rem"
+    }
+  }), _vm._v(" Current Balance\n                                    ")]);
+}, function () {
+  var _vm = this,
+    _c = _vm._self._c;
   return _c("button", {
     staticClass: "close",
     attrs: {
@@ -2406,7 +3021,7 @@ __webpack_require__.r(__webpack_exports__);
 
 var ___CSS_LOADER_EXPORT___ = _node_modules_laravel_mix_node_modules_css_loader_dist_runtime_api_js__WEBPACK_IMPORTED_MODULE_0___default()(function(i){return i[1]});
 // Module
-___CSS_LOADER_EXPORT___.push([module.id, "\n.list-image[data-v-6b0e47bc] {\r\n    height: 100px;\r\n    -o-object-fit: cover;\r\n       object-fit: cover;\r\n    -o-object-position: center;\r\n       object-position: center;\n}\n.product-item[data-v-6b0e47bc]:hover {\r\n    cursor: pointer;\n}\n.modal-footer[data-v-6b0e47bc] {\r\n    display: -ms-flexbox;\r\n    display: block;\r\n    align-items: center;\r\n    justify-content: flex-end;\r\n    padding: 1rem;\r\n    border-top: 1px solid #dee2e6;\r\n    border-bottom-right-radius: 0.3rem;\r\n    border-bottom-left-radius: 0.3rem;\n}\r\n", ""]);
+___CSS_LOADER_EXPORT___.push([module.id, "\n.list-image[data-v-6b0e47bc] {\r\n    height: 100px;\r\n    -o-object-fit: cover;\r\n       object-fit: cover;\r\n    -o-object-position: center;\r\n       object-position: center;\n}\n.product-item[data-v-6b0e47bc]:hover { cursor: pointer;\n}\n.modal-footer[data-v-6b0e47bc] {\r\n    display: block;\r\n    padding: 1rem;\r\n    border-top: 1px solid #dee2e6;\r\n    border-bottom-right-radius: .3rem;\r\n    border-bottom-left-radius: .3rem;\n}\r\n\r\n/* ── Payment cards — match items-table visual language ─── */\n.ic-payment-card[data-v-6b0e47bc] {\r\n    border: 1px solid #e2e2e2;\r\n    border-radius: 14px;\r\n    padding: 14px 16px 16px;\r\n    background: #fff;\n}\n.ic-payment-card--balance[data-v-6b0e47bc] {\r\n    border-color: #8ecba8;\r\n    background: #f5fdf8;\n}\n.ic-payment-card__header[data-v-6b0e47bc] {\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    margin-bottom: 12px;\n}\r\n/* Left side: icon image */\n.ic-pay-icon[data-v-6b0e47bc] { height: 26px;\n}\r\n/* Right side: plain label — same weight/size as table header */\n.ic-pay-label-right[data-v-6b0e47bc] {\r\n    font-size: .875rem;\r\n    font-weight: 600;\r\n    color: #343a40;\n}\r\n/* Current Balance left label */\n.ic-pay-label[data-v-6b0e47bc] {\r\n    font-size: .875rem;\r\n    font-weight: 700;\r\n    color: #1a6e3d;\r\n    display: flex;\r\n    align-items: center;\r\n    gap: 7px;\n}\n.ic-pay-icon--wallet[data-v-6b0e47bc] { color: #2da96f; font-size: 1rem;\n}\r\n/* Available text on right */\n.ic-balance-available[data-v-6b0e47bc] {\r\n    font-size: .8rem;\r\n    color: #7a7a7a;\r\n    font-weight: 400;\n}\r\n/* Input — matches items-table inputs */\n.ic-pay-input[data-v-6b0e47bc] {\r\n    font-size: .9375rem;\r\n    border-radius: 8px;\r\n    border: 1px solid #d4d4d4;\r\n    padding: 9px 13px;\r\n    height: 46px;\r\n    color: #333;\r\n    background: #fff;\r\n    width: 100%;\r\n    display: block;\r\n    transition: border-color .15s;\n}\n.ic-pay-input[data-v-6b0e47bc]:focus {\r\n    outline: none;\r\n    border-color: #28aaa9;\r\n    box-shadow: 0 0 0 2px rgba(40,170,169,.12);\n}\r\n/* Bank sub-fields */\n.ic-bank-fields[data-v-6b0e47bc] { margin-top: 14px; border-top: 1px solid #ececec; padding-top: 12px;\n}\n.ic-field-label[data-v-6b0e47bc] { font-size: .8rem; font-weight: 600; color: #555; margin-bottom: 4px; display: block;\n}\r\n\r\n/* ── Breakdown — matches items-table row style ─────────── */\n.ic-breakdown[data-v-6b0e47bc] {\r\n    border: 1px solid #e2e2e2;\r\n    border-radius: 14px;\r\n    overflow: hidden;\r\n    font-size: .875rem;          /* same as table */\n}\n.ic-breakdown__row[data-v-6b0e47bc] {\r\n    display: flex;\r\n    justify-content: space-between;\r\n    align-items: center;\r\n    padding: 11px 18px;          /* same as table td padding */\r\n    background: #fff;\r\n    border-bottom: 1px solid #f0f0f0;\n}\n.ic-breakdown__row[data-v-6b0e47bc]:last-child { border-bottom: none;\n}\r\n\r\n/* Invoice Total — slightly tinted like table header */\n.ic-breakdown__row--total-header[data-v-6b0e47bc] {\r\n    background: #fafafa;\r\n    border-bottom: 1px solid #e8e8e8;\n}\r\n/* Total Paid — blue tint, separator above & below */\n.ic-breakdown__row--paid[data-v-6b0e47bc] {\r\n    background: #edf1ff;\r\n    border-top: 1.5px solid #d5daf0;\r\n    border-bottom: 1.5px solid #d5daf0;\n}\r\n/* Due — rose tint */\n.ic-breakdown__row--due[data-v-6b0e47bc] { background: #fff4f4;\n}\r\n/* Remaining Balance — clean white, top separator */\n.ic-breakdown__row--remaining[data-v-6b0e47bc] {\r\n    background: #fff;\r\n    border-top: 1.5px solid #e2e2e2;\n}\r\n\r\n/* Text helpers */\n.ic-breakdown__label[data-v-6b0e47bc]       { color: #888; font-weight: 400;\n}\n.ic-breakdown__label--bold[data-v-6b0e47bc] { font-weight: 700; color: #222;\n}\n.ic-breakdown__value--dark[data-v-6b0e47bc]  { font-weight: 700; color: #212529;\n}\n.ic-breakdown__value--green[data-v-6b0e47bc] { font-weight: 600; color: #1a9e5c;\n}\n.ic-breakdown__value--red[data-v-6b0e47bc]   { font-weight: 600; color: #d93025;\n}\r\n", ""]);
 // Exports
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (___CSS_LOADER_EXPORT___);
 

@@ -231,20 +231,20 @@
                                                 <th rowspan="2" class="align-middle">{{ __t('product_name') }}</th>
                                                 <th colspan="3" class="text-center">{{ __t('sales') }}</th>
                                                 <th class="text-center">{{ __t('available') }}</th>
-                                                <th colspan="3" class="text-center">{{ __t('return') }}</th>
+                                                <th colspan="5" class="text-center">Return / Damage / Loss</th>
                                             </tr>
                                             <tr>
                                                 <th>{{ __t('quantity') }}</th>
                                                 <th>{{ __t('price') }}
                                                     <small>({{ __('custom.with_tax_and_discount') }})</small>
                                                 </th>
-                                                <th>{{ __t('sub_total') }} </th>
-
+                                                <th>{{ __t('sub_total') }}</th>
                                                 <th>{{ __t('quantity') }}</th>
-
-                                                <th>{{ __t('quantity') }}</th>
+                                                <th>Return Qty <small class="text-success">(Good)</small></th>
+                                                <th>Damage Qty <small class="text-warning">(Bad)</small></th>
+                                                <th>Lost Qty <small class="text-danger">(Unknown)</small></th>
                                                 <th>{{ __t('price') }}</th>
-                                                <th>{{ __t('sub_total') }} </th>
+                                                <th>{{ __t('sub_total') }}</th>
                                             </tr>
                                         </thead>
 
@@ -318,25 +318,39 @@
 
                                                     <td>
                                                         @php
-                                                            $availableQty =
-                                                                $item->quantity -
-                                                                $item->salesReturnItems->sum('return_qty');
+                                                            $availableQty = $item->quantity
+                                                                - $item->salesReturnItems->sum('return_qty')
+                                                                - $item->salesReturnItems->sum('damage_qty')
+                                                                - $item->salesReturnItems->sum('lost_qty');
                                                         @endphp
                                                         <input type="text" readonly class="form-control"
                                                             id="available_qty_{{ $item->id }}"
                                                             value="{{ $availableQty }}">
                                                         @if ($availableQty == 0)
-                                                            <span
-                                                                class="text-danger">{{ __t('no_available_quantity') }}</span>
+                                                            <span class="text-danger">{{ __t('no_available_quantity') }}</span>
                                                         @endif
                                                     </td>
 
+                                                    {{-- Good return --}}
                                                     <td>
-                                                        <input type="number" class="form-control ic-sale-return-qty"
+                                                        <input type="number" min="0" class="form-control ic-sale-return-qty damage-loss-qty"
                                                             rel="{{ $item->id }}" name="return_qty[]"
-                                                            id="return_qty_{{ $item->id }}">
+                                                            id="return_qty_{{ $item->id }}" value="0">
+                                                    </td>
+                                                    {{-- Damage --}}
+                                                    <td>
+                                                        <input type="number" min="0" class="form-control damage-loss-qty"
+                                                            rel="{{ $item->id }}" name="damage_qty[]"
+                                                            id="damage_qty_{{ $item->id }}" value="0">
+                                                    </td>
+                                                    {{-- Lost --}}
+                                                    <td>
+                                                        <input type="number" min="0" class="form-control damage-loss-qty"
+                                                            rel="{{ $item->id }}" name="lost_qty[]"
+                                                            id="lost_qty_{{ $item->id }}" value="0">
                                                     </td>
                                                     <td>
+                                                        <small id="row_error_{{ $item->id }}" class="text-danger d-none"></small>
                                                         <input type="text" class="form-control" name="return_price[]"
                                                             id="return_price_{{ $item->id }}"
                                                             value="{{ $price }}" readonly>
@@ -356,11 +370,9 @@
                                             <tr>
                                                 <th colspan="5" class="text-right">{{ __t('total') }}:</th>
                                                 <th class="text-right">{{ $saleTotal }}</th>
-
-                                                <th colspan="3" class="text-right">{{ __t('total') }}:</th>
+                                                <th colspan="5" class="text-right">{{ __t('total') }}:</th>
                                                 <th class="text-right">
-                                                    <input name="total" class="form-control form-control-sm total"
-                                                        readonly>
+                                                    <input name="total" class="form-control form-control-sm total" readonly>
                                                 </th>
                                             </tr>
                                         </tfoot>
@@ -387,6 +399,49 @@
 @endsection
 
 @push('script')
+<script>
+$(document).ready(function () {
+
+    // Validate that return_qty + damage_qty + lost_qty <= available_qty per row
+    $(document).on('input', '.damage-loss-qty', function () {
+        const itemId   = $(this).attr('rel');
+        const available = parseInt($('#available_qty_' + itemId).val()) || 0;
+        const returnQty = parseInt($('#return_qty_' + itemId).val())  || 0;
+        const damageQty = parseInt($('#damage_qty_'  + itemId).val())  || 0;
+        const lostQty   = parseInt($('#lost_qty_'    + itemId).val())  || 0;
+        const total     = returnQty + damageQty + lostQty;
+
+        if (total > available) {
+            $(this).addClass('is-invalid');
+            $('#row_error_' + itemId).text(
+                'Total (Return + Damage + Lost = ' + total + ') exceeds available qty (' + available + ').'
+            ).show();
+        } else {
+            $('.damage-loss-qty[rel="' + itemId + '"]').removeClass('is-invalid');
+            $('#row_error_' + itemId).hide();
+        }
+    });
+
+    // Block form submit if any row exceeds available qty
+    $('form').on('submit', function (e) {
+        let valid = true;
+        $('[id^="available_qty_"]').each(function () {
+            const itemId    = this.id.replace('available_qty_', '');
+            const available = parseInt($(this).val()) || 0;
+            const returnQty = parseInt($('#return_qty_' + itemId).val())  || 0;
+            const damageQty = parseInt($('#damage_qty_'  + itemId).val())  || 0;
+            const lostQty   = parseInt($('#lost_qty_'    + itemId).val())  || 0;
+            if ((returnQty + damageQty + lostQty) > available) {
+                valid = false;
+            }
+        });
+        if (!valid) {
+            e.preventDefault();
+            alert('One or more rows exceed the available quantity. Please fix the highlighted rows.');
+        }
+    });
+});
+</script>
 @endpush
 
 

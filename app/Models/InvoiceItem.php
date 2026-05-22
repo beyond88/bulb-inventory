@@ -28,8 +28,8 @@ class InvoiceItem extends Model
         'discount',
         'discount_type',
         'tax',
-        'bank_info', // since you cast it
-        // add any other columns you insert/update
+        'bank_info',
+        'is_free',
     ];
     protected $casts = [
         'bank_info' => 'array'

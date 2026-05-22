@@ -667,7 +667,7 @@ return [
     'main_content'    => "Vielen Dank, dass Sie sich für <b>:attribute</b> entschieden haben. Um unsere Dienste weiterhin nutzen zu können, klicken Sie bitte auf diesen Link, um Ihr Passwort festzulegen.",
     'support_content' => "Für Support rufen Sie bitte an: +880 1301055093.",
 
-    'main_content_bn'        => "ITclan BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।", // Bengali bleibt
+    'main_content_bn'        => "Trivon System BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।", // Bengali bleibt
     'support_content_bn'     => "সাপোর্টের জন্য কল করুন: +৮৮০ ১৩০১০৫৫০৯৩", // Bengali bleibt
     'click_here'             => 'Hier klicken',
     'warehouse_details'      => 'Lagerdetails',

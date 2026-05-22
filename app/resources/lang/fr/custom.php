@@ -666,7 +666,7 @@ return [
     'main_content'    => "Merci d'avoir choisi <b>:attribute</b>. Pour continuer à utiliser nos services, veuillez cliquer sur ce lien pour définir votre mot de passe.",
     'support_content' => "Pour toute assistance, veuillez appeler le : +880 1301055093.",
 
-    // 'main_content_bn'        => "ITclan BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।", // Keep Bengali
+    // 'main_content_bn'        => "Trivon System BD'র পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।", // Keep Bengali
     // 'support_content_bn'     => "সাপোর্টের জন্য কল করুন: +৮৮০ ১৩০১০৫০৯৩", // Keep Bengali
     'click_here'             => 'Cliquez ici',
     'warehouse_details'      => 'Détails de l\'entrepôt',
@@ -909,7 +909,7 @@ return [
     'shipping_total' => 'Total d\'expédition',
     'connect_confirmation' => 'Cette action connectera le magasin!',
     'disconnect_confirmation' => 'Cette action déconnectera le magasin et ne peut pas être annulée!',
-    'main_content_bn' => 'ITclan BD পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।',
+    'main_content_bn' => 'Trivon System BD পক্ষ থেকে আপনাকে শুভেচ্ছা এবং <b>:attribute</b> সাবস্ক্রিপশনের জন্য ধন্যবাদ। <b>:attribute</b> সেবা চালিয়ে যেতে দয়া করে আপনার পাসওয়ার্ড সেট করুন।',
     'support_content_bn' => 'সাপোর্টের জন্য কল করুন: +৮৮০ ১৩০১০৫৫০৯৩',
     'is_batch_product' => 'Est un produit de lot',
     'something_went_wrong_maybe_your_product_stock_not_created_yet' => 'Une erreur est survenue, peut-être que le stock de votre produit n\'a pas encore été créé.',

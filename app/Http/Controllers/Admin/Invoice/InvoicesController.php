@@ -202,7 +202,7 @@ class InvoicesController extends Controller
      */
     public function show($id)
     {
-        $invoice = $this->invoiceService->get($id, ['items', 'payments', 'customerInfo', 'saleReturns']);
+        $invoice = $this->invoiceService->get($id, ['items.product.category', 'items.product.carton', 'items.productStock.variation', 'payments', 'customerInfo', 'saleReturns']);
         set_page_meta(__('custom.show_invoice'));
         return view('admin.invoices.show', compact('invoice'));
     }
