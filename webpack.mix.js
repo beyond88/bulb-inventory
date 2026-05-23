@@ -26,9 +26,8 @@ mix.setResourceRoot(process.env.MIX_ASSET_URL);
 if (process.env.MIX_ENV_MODE == 'production') {
     mix.js('resources/js/app.js', 'public/js').webpackConfig({
         output: {
-            chunkFilename: 'public/js/chunks/[name].js?id=[chunkhash]',
-            publicPath: '/',
-            path: path.resolve(__dirname, 'public'),
+            chunkFilename: 'js/chunks/[name].js?id=[chunkhash]',
+            publicPath: '/public/',
         }
     }).version().vue();
 } else {

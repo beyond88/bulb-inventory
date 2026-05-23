@@ -86,7 +86,8 @@ class SystemSettingsController extends Controller
             if (!$settings) $settings = new SystemSettings();
 
             $settings->settings_key = $key;
-            $settings->settings_value = isset($data[$key]) ? $data[$key] : '';
+            $value = isset($data[$key]) ? $data[$key] : null;
+            $settings->settings_value = (is_array($value) || is_object($value)) ? $value : (($value !== null && $value !== '') ? $value : new \stdClass());
             $settings->save();
 
         }
