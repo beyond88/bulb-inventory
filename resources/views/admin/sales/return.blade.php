@@ -350,7 +350,7 @@
                                                             id="lost_qty_{{ $item->id }}" value="0">
                                                     </td>
                                                     <td>
-                                                        <small id="row_error_{{ $item->id }}" class="text-danger d-none"></small>
+                                                        <small id="row_error_{{ $item->id }}" class="text-danger" style="display:none;font-size:.75rem;"></small>
                                                         <input type="text" class="form-control" name="return_price[]"
                                                             id="return_price_{{ $item->id }}"
                                                             value="{{ $price }}" readonly>
