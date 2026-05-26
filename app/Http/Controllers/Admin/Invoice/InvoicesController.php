@@ -512,10 +512,12 @@ class InvoicesController extends Controller
             'items.productStock.attributeItem',
             'items.product'
         ]);
-        $accounts = Account::active()->get();
+        $accounts  = Account::active()->get();
+        $customer  = $invoice->customer_id ? \App\Models\Customer::find($invoice->customer_id) : null;
+        $due       = max(0, $invoice->total - $invoice->total_paid);
 
         set_page_meta(__('custom.make_invoice'));
-        return view('admin.invoices.make_payment', compact('invoice', 'accounts'));
+        return view('admin.invoices.make_payment', compact('invoice', 'accounts', 'customer', 'due'));
     }
 
     /**

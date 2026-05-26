@@ -220,63 +220,120 @@
 
                 <div class="row d-print-none">
                     <div class="col-sm-8 mt-3">
-                        <form action="{{route('admin.invoices.makePaymentPost', $invoice->id)}}" method="POST">
+                        @php $due = max(0, $invoice->total - $invoice->total_paid); @endphp
+
+                        {{-- Due summary --}}
+                        <div class="alert alert-info py-2 mb-3">
+                            <strong>{{ __('custom.total_due') }}:</strong>
+                            {{ currencySymbol() }}{{ make2decimal($due) }}
+                            @if(isset($customer) && $customer && $customer->opening_balance > 0)
+                                &nbsp;|&nbsp;
+                                <strong>Customer Available Balance:</strong>
+                                {{ currencySymbol() }}{{ make2decimal($customer->opening_balance) }}
+                            @endif
+                        </div>
+
+                        <form id="combinedPaymentForm" action="{{ route('admin.invoices.makePaymentPost', $invoice->id) }}" method="POST">
                             @csrf
-                            <label for="" class="w-100">{{ __("custom.payment") }}</label>
-                            <div class="ic-payment-method">
-                                <div class="payment-method mr-1">
-                                    <input type="radio" value="cash" id="cash" name="payment_type" checked />
-                                    <label class="radio-inline radio-image" for="cash">
-                                        <span></span>
-                                        <img src="{{ static_asset('admin/images/cash.png') }}" alt="images" />
-                                    </label>
+
+                            {{-- ── Cash ──────────────────────────────────────── --}}
+                            <div class="card mb-2" style="border:1px solid #dee2e6;">
+                                <div class="card-header py-2 d-flex align-items-center" style="background:#f8f9fa;">
+                                    <img src="{{ static_asset('admin/images/cash.png') }}" style="height:24px;margin-right:8px;" alt="cash">
+                                    <strong>Cash</strong>
                                 </div>
-                                <div class="payment-method mr-1">
-                                    <input type="radio" value="bank" id="bank" name="payment_type" />
-                                    <label class="radio-inline radio-image" for="bank">
-                                        <span></span>
-                                        <img src="{{ static_asset('admin/images/bank.png') }}" class="ic-paypal" alt="images" />
-                                    </label>
+                                <div class="card-body py-2">
+                                    <div class="form-group mb-0">
+                                        <label class="small mb-1">Cash Amount</label>
+                                        <input id="cashAmount" name="cash_amount" type="number" min="0" step="any"
+                                               value="0" class="form-control payment-input" />
+                                    </div>
                                 </div>
                             </div>
-                            <div id="bank-info" style="display: none;">
-                                <div class="from-group mt-3">
-                                    <label for="">{{ __("custom.bank_name") }} <span class="text-danger">*</span></label>
-                                    <select name="bank_info[bank_name]" class="form-control">
-                                        <option value="">{{ __("custom.select_account") }}</option>
-                                        @foreach($accounts->where('type', '!=', \App\Models\Account::TYPE_CASH) as $account)
-                                            <option value="{{ $account->id }}">{{ $account->name }}</option>
-                                        @endforeach
-                                    </select>
+
+                            {{-- ── Bank ──────────────────────────────────────── --}}
+                            <div class="card mb-2" style="border:1px solid #dee2e6;">
+                                <div class="card-header py-2 d-flex align-items-center" style="background:#f8f9fa;">
+                                    <img src="{{ static_asset('admin/images/bank.png') }}" style="height:24px;margin-right:8px;" alt="bank">
+                                    <strong>Bank / Online</strong>
                                 </div>
-                                <div class="from-group mt-3">
-                                    <label for="">{{ __("custom.account_number") }}</label>
-                                    <input type="text" name="bank_info[ac_no]" class="form-control" />
-                                </div>
-                                <div class="from-group mt-3">
-                                    <label for="">{{ __("custom.transaction_no") }}</label>
-                                    <input type="text" name="bank_info[t_no]" class="form-control" />
-                                </div>
-                                <div class="from-group mt-3 mb-3">
-                                    <label for="">{{ __("custom.transaction_date") }}</label>
-                                    <input type="text" name="bank_info[date]"
-                                        class="form-control datepicker-autoclose">
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="">{{ __('custom.amount') }}</label>
-                                <div class="ic-copy-url">
-                                    <div class="input-group mb-3">
-                                        <input name="last_paid" type="numeric" min="0" class="form-control" step="any"
-                                               required />
-                                        <div class="input-group-append">
-                                            <button class="btn btn-primary" type="submit">{{
-                                        __('custom.make_payment') }}</button>
+                                <div class="card-body py-2">
+                                    <div class="form-group mb-2">
+                                        <label class="small mb-1">Bank Amount</label>
+                                        <input id="bankAmount" name="bank_amount" type="number" min="0" step="any"
+                                               value="0" class="form-control payment-input" />
+                                    </div>
+                                    <div id="bank-info" style="display:none; margin-top:10px; border-top:1px solid #f0f0f0; padding-top:10px;">
+                                        <div class="form-group mb-2">
+                                            <label class="small mb-1">{{ __("custom.bank_name") }} <span class="text-danger">*</span></label>
+                                            <select id="bankNameSelect" name="bank_info[bank_name]" class="form-control form-control-sm">
+                                                <option value="">{{ __("custom.select_account") }}</option>
+                                                @foreach($accounts->where('type', '!=', \App\Models\Account::TYPE_CASH) as $account)
+                                                    <option value="{{ $account->id }}"
+                                                        data-account-number="{{ $account->account_number }}"
+                                                        data-bank-name="{{ $account->bank_name }}">
+                                                        {{ $account->name }}{{ $account->bank_name ? ' — ' . $account->bank_name : '' }}{{ $account->account_number ? ' (' . $account->account_number . ')' : '' }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-6">
+                                                <div class="form-group mb-2">
+                                                    <label class="small mb-1">{{ __("custom.account_number") }}</label>
+                                                    <input id="bankAcNo" type="text" name="bank_info[ac_no]"
+                                                           class="form-control form-control-sm"
+                                                           placeholder="Auto-filled on account select" />
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div class="form-group mb-2">
+                                                    <label class="small mb-1">{{ __("custom.transaction_no") }}</label>
+                                                    <input type="text" name="bank_info[t_no]"
+                                                           class="form-control form-control-sm"
+                                                           placeholder="{{ __('custom.transaction_no') }}" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="form-group mb-0">
+                                            <label class="small mb-1">{{ __("custom.transaction_date") }}</label>
+                                            <input type="text" name="bank_info[date]"
+                                                   class="form-control form-control-sm datepicker-autoclose"
+                                                   placeholder="{{ __('custom.transaction_date') }}" />
                                         </div>
                                     </div>
                                 </div>
-
                             </div>
+
+                            {{-- ── Customer Balance ───────────────────────────── --}}
+                            @if(isset($customer) && $customer && $customer->opening_balance > 0)
+                            <div class="card mb-3" style="border:1px solid #dee2e6;">
+                                <div class="card-header py-2 d-flex align-items-center justify-content-between" style="background:#f8f9fa;">
+                                    <strong>Customer Available Balance</strong>
+                                    <span class="badge badge-success">{{ currencySymbol() }}{{ make2decimal($customer->opening_balance) }} available</span>
+                                </div>
+                                <div class="card-body py-2">
+                                    <div class="form-group mb-0">
+                                        <label class="small mb-1">Balance Amount to Use</label>
+                                        <input id="balanceAmount" name="balance_amount" type="number" min="0"
+                                               max="{{ $customer->opening_balance }}" step="any"
+                                               value="0" class="form-control payment-input" />
+                                    </div>
+                                </div>
+                            </div>
+                            @else
+                            <input type="hidden" name="balance_amount" value="0" />
+                            @endif
+
+                            {{-- ── Total being paid ──────────────────────────── --}}
+                            <div class="d-flex justify-content-between align-items-center mb-3 p-2 rounded" style="background:#e9ecef;">
+                                <strong>Total Paying Now:</strong>
+                                <strong id="totalPayingDisplay" class="text-primary">{{ currencySymbol() }}0.00</strong>
+                            </div>
+
+                            <button class="btn btn-primary btn-block" type="submit">
+                                <i class="fa fa-check-circle"></i> {{ __('custom.make_payment') }}
+                            </button>
                         </form>
                     </div>
                 </div>
@@ -293,17 +350,58 @@
 
 @push('script')
 <script>
-    $(document).ready(function() {
-        $('input[name="payment_type"]').on('change', function() {
-            var type = $(this).val();
-            if (type == 'bank') {
-                $('#bank-info').show();
-                $('#bank-info select').attr('required', true);
-            } else {
-                $('#bank-info').hide();
-                $('#bank-info select').attr('required', false);
-            }
-        });
+$(document).ready(function () {
+    var currencySymbol = '{{ currencySymbol() }}';
+
+    function updateTotal() {
+        var cash    = parseFloat($('#cashAmount').val())    || 0;
+        var bank    = parseFloat($('#bankAmount').val())    || 0;
+        var balance = parseFloat($('#balanceAmount').val()) || 0;
+        $('#totalPayingDisplay').text(currencySymbol + (cash + bank + balance).toFixed(2));
+    }
+
+    // Show/hide bank info fields based on bank amount
+    $('#bankAmount').on('input', function () {
+        var bank = parseFloat($(this).val()) || 0;
+        if (bank > 0) {
+            $('#bank-info').slideDown(150);
+        } else {
+            $('#bank-info').slideUp(150);
+            $('#bankNameSelect').val('');
+            $('#bankAcNo').val('');
+        }
+        updateTotal();
     });
+
+    // Auto-fill account number when an account is selected
+    $('#bankNameSelect').on('change', function () {
+        var selected = $(this).find('option:selected');
+        var acNo = selected.data('account-number') || '';
+        $('#bankAcNo').val(acNo);
+    });
+
+    $('.payment-input').on('input', updateTotal);
+
+    // Form validation before submit
+    $('#combinedPaymentForm').on('submit', function (e) {
+        var cash    = parseFloat($('#cashAmount').val())    || 0;
+        var bank    = parseFloat($('#bankAmount').val())    || 0;
+        var balance = parseFloat($('#balanceAmount').val()) || 0;
+
+        if (cash + bank + balance <= 0) {
+            e.preventDefault();
+            alert('Please enter at least one payment amount.');
+            return false;
+        }
+        if (bank > 0 && !$('#bankNameSelect').val()) {
+            e.preventDefault();
+            alert('Please select a bank account for the bank payment.');
+            $('#bankNameSelect').focus();
+            return false;
+        }
+    });
+
+    updateTotal();
+});
 </script>
 @endpush

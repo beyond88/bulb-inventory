@@ -31568,9 +31568,7 @@ var render = function render() {
     staticClass: "col-12"
   }, [_c("label", [_vm._v(_vm._s(_vm.__("custom.product")) + " "), _c("span", {
     staticClass: "error"
-  }, [_vm._v("*")])]), _vm._v(" "), _c("div", {
-    staticClass: "table-responsive"
-  }, [_c("table", {
+  }, [_vm._v("*")])]), _vm._v(" "), _c("table", {
     staticClass: "table"
   }, [_c("thead", [_c("tr", [_c("th", [_vm._v("#")]), _vm._v(" "), _c("th", [_vm._v(_vm._s(_vm.__("custom.sku")))]), _vm._v(" "), _c("th", [_vm._v(_vm._s(_vm.__("custom.name")))]), _vm._v(" "), _c("th", [_vm._v(_vm._s(_vm.__("custom.quantity")))]), _vm._v(" "), _c("th", [_vm._v(_vm._s(_vm.__("custom.buying_price")))]), _vm._v(" "), _c("th", [_vm._v(_vm._s(_vm.__("custom.note")))]), _vm._v(" "), _c("th", [_vm._v(_vm._s(_vm.__("custom.sub_total")))]), _vm._v(" "), _c("th", [_c("a", {
     staticClass: "text-danger",
@@ -31649,7 +31647,7 @@ var render = function render() {
           _vm.$set(item, "name", $event.target.value);
         }
       }
-    })]) : _c("span", [item.is_variant == 1 ? _c("span", [_vm._v("\n                  " + _vm._s(item.name) + " "), item.is_variant ? _c("span", [_vm._v(" (" + _vm._s(_vm.__("custom.variant")) + " : " + _vm._s(item.variation_name) + ")")]) : _vm._e()]) : _c("span", [_vm._v("\n                  " + _vm._s(item.name) + "\n                ")])])]), _vm._v(" "), _c("td", [_c("input", {
+    })]) : _c("span", [item.is_variant == 1 ? _c("span", [_vm._v("\n                " + _vm._s(item.name) + " "), item.is_variant ? _c("span", [_vm._v(" (" + _vm._s(_vm.__("custom.variant")) + " : " + _vm._s(item.variation_name) + ")")]) : _vm._e()]) : _c("span", [_vm._v("\n                " + _vm._s(item.name) + "\n              ")])])]), _vm._v(" "), _c("td", [_c("input", {
       directives: [{
         name: "model",
         rawName: "v-model",
@@ -31728,7 +31726,7 @@ var render = function render() {
     domProps: {
       value: _vm.calculateTotal
     }
-  })])])], 2)])])])]);
+  })])])], 2)])])]);
 };
 var staticRenderFns = [function () {
   var _vm = this,

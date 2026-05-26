@@ -254,12 +254,10 @@ class SaleReturnServices extends BaseService
                     } else {
                         $product = $this->product->newQuery()->with('allStock')->findOrFail($request->product_id[$key]);
                         if ($product->is_variant == 0) {
-                            $this->productStock->newQuery()->create([
+                            $stock = $this->productStock->newQuery()->create([
                                 'product_id'    => $request->product_id[$key],
                                 'warehouse_id'  => $w_id,
                                 'quantity'      => $request->return_qty[$key],
-                                //                                'attribute_id'      => $request->return_qty[$key],
-                                //                                'attribute_item_id'      => $request->return_qty[$key],
                                 'created_by'    => auth()->id(),
                                 'updated_by'    => auth()->id(),
                             ]);
@@ -287,20 +285,24 @@ class SaleReturnServices extends BaseService
                         }
                     }
 
+                    if ($stock) {
+                        $this->productStockHistoryCreate(
+                            $stock->id,
+                            $stock->warehouse_id,
+                            $stock->product_id,
+                            SaleReturn::class,
+                            $id,
+                            $request->return_qty[$key],
+                            ProductStockHistory::TYPE_IN,
+                            ProductStockHistory::ACTION_FROM_INVOICE_RETURN
+                        );
+                    }
                     $productStock = $this->product->newQuery()->where('id', $request->product_id[$key])->first();
-                    $this->productStockHistoryCreate(
-                        $stock->id,
-                        $stock->warehouse_id,
-                        $stock->product_id,
-                        SaleReturn::class,
-                        $id,
-                        $request->return_qty[$key],
-                        ProductStockHistory::TYPE_IN,
-                        ProductStockHistory::ACTION_FROM_INVOICE_RETURN
-                    );
-                    $productStock->update([
-                        'stock' => $productStock->stock + $request->return_qty[$key]
-                    ]);
+                    if ($productStock) {
+                        $productStock->update([
+                            'stock' => $productStock->stock + $request->return_qty[$key]
+                        ]);
+                    }
                 }
             }
         }

@@ -64,7 +64,7 @@
                     </div>
 
                     {{-- Products Table --}}
-                    <div class="table-responsive mb-2">
+                    <div class="table-responsive mb-2" style="overflow:visible;">
                         <table class="table table-bordered table-sm" id="itemsTable">
                             <thead class="thead-light">
                                 <tr>
@@ -82,7 +82,7 @@
                                                autocomplete="off" data-row="0" />
                                         <input type="hidden" name="items[0][product_stock_id]" class="product-stock-id" />
                                         <div class="search-dropdown" data-row="0"
-                                             style="display:none;position:absolute;z-index:999;left:8px;right:8px;top:100%;background:#fff;border:1px solid #ced4da;border-radius:4px;max-height:200px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,.12);">
+                                             style="display:none;position:absolute;z-index:9999;left:8px;right:8px;top:100%;background:#fff;border:1px solid #ced4da;border-radius:4px;max-height:200px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,.12);">
                                         </div>
                                     </td>
                                     <td class="text-center">
@@ -139,7 +139,7 @@ $(document).ready(function () {
                        autocomplete="off" data-row="${rowIndex}" />
                 <input type="hidden" name="items[${rowIndex}][product_stock_id]" class="product-stock-id" />
                 <div class="search-dropdown" data-row="${rowIndex}"
-                     style="display:none;position:absolute;z-index:999;left:8px;right:8px;top:100%;background:#fff;border:1px solid #ced4da;border-radius:4px;max-height:200px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,.12);">
+                     style="display:none;position:absolute;z-index:9999;left:8px;right:8px;top:100%;background:#fff;border:1px solid #ced4da;border-radius:4px;max-height:200px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,.12);">
                 </div>
             </td>
             <td class="text-center">

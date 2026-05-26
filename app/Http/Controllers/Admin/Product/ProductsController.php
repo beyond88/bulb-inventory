@@ -121,33 +121,40 @@ class ProductsController extends Controller
     public function store(ProductRequest $request)
     {
         $data = $request->validated();
-        $storedProduct = $this->productService->createOrUpdate($data);
 
-        $defaultWarehouse = Warehouse::where('is_default', 1)->first();
+        $defaultWarehouse = Warehouse::where('is_default', 1)->first()
+            ?? Warehouse::where('status', Warehouse::STATUS_ACTIVE)->first();
 
         if (!$defaultWarehouse) {
             flash(__('custom.default_warehouse_not_found'))->error();
             return redirect()->back();
         }
 
-        if ($data['is_variant']) {
-            $this->createVariantStock($storedProduct->id,$defaultWarehouse->id);
-        } else {
-            $this->createNormalStock($storedProduct->id, $defaultWarehouse->id);
-        }
+        try {
+            $storedProduct = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $defaultWarehouse) {
+                $product = $this->productService->createOrUpdate($data);
 
-        if ($storedProduct) {
+                if ($data['is_variant']) {
+                    $this->createVariantStock($product->id, $defaultWarehouse->id);
+                } else {
+                    $this->createNormalStock($product->id, $defaultWarehouse->id);
+                }
+
+                return $product;
+            });
+
             flash(__('custom.product_created_successfully'))->success();
-             // 2. Sync to WooCommerce (if store_ids selected)
 
             if ($request->has('store_ids')) {
                 foreach ($request->store_ids as $storeId) {
                     dispatch(new \App\Jobs\SyncProductToWooCommerceJob($storedProduct->id, $storeId));
-                    logger('calling sync product to woo commerce job '.$storeId);
+                    logger('calling sync product to woo commerce job ' . $storeId);
                 }
             }
-        } else {
+        } catch (\Throwable $th) {
+            logger($th);
             flash(__('custom.product_create_failed'))->error();
+            return redirect()->back();
         }
 
         if ($request->is_submit_with_stock) {
@@ -190,7 +197,6 @@ private function createVariantStock($productId, $warehouseId)
         "is_variant" => "1",
         "alert_quantity" => "",
         "warehouse_stock" => $warehouse_stock,
-        "supplier_id" => "1"
     ], $productId);
 }
 
@@ -211,7 +217,6 @@ private function createVariantStock($productId, $warehouseId)
                     "manage_stock" => true
                 ]
             ],
-            "supplier_id" => "1"
         ], $productId);
     }
 
@@ -514,8 +519,9 @@ private function createVariantStock($productId, $warehouseId)
      */
     public function productSearchByNameSku($q)
     {
-        $exclude = request()->query('exclude') ? (int) request()->query('exclude') : null;
-        $products = $this->productService->getProductByNameSku($q, '*', ['warehouseStockQty'], $exclude);
+        $exclude      = request()->query('exclude') ? (int) request()->query('exclude') : null;
+        $requireStock = request()->query('require_stock', '1') !== '0';
+        $products     = $this->productService->getProductByNameSku($q, '*', ['warehouseStockQty'], $exclude, $requireStock);
 
         return response()->json([
             'success' => true,

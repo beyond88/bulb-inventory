@@ -504,17 +504,20 @@ class ProductService extends BaseService
      * @param  mixed $with
      * @return void
      */
-    public function getProductByNameSku($q, $select = '*', $with = [], ?int $exclude = null)
+    public function getProductByNameSku($q, $select = '*', $with = [], ?int $exclude = null, bool $requireStock = true)
     {
         $search = strtolower($q);
         return $this->model::select($select)
             ->with($with)
+            ->where('status', 'active')
             ->when(Auth::guard('customer')->check(), function($q){
                 $q->where('available_for', '!=', Product::SALE_AVAILABLE_FOR['warehouse']);
             })
             ->when($exclude, fn($q) => $q->where('id', '!=', $exclude))
-            ->whereHas('warehouseStockQty', function ($q){
-                $q->where('quantity', '>', 0);
+            ->when($requireStock, function ($q) {
+                $q->whereHas('warehouseStockQty', function ($q) {
+                    $q->where('quantity', '>', 0);
+                });
             })
             ->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%')

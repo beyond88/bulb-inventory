@@ -561,7 +561,8 @@ function _arrayLikeToArray(arr, len) { if (len == null || len > arr.length) len 
       }
 
       // Validate balance amount does not exceed available balance
-      if (this.formData.balance_amount > this.customerCurrentBalance) {
+      var maxUsableBalance = Math.max(0, this.customerCurrentBalance);
+      if (this.formData.balance_amount > maxUsableBalance) {
         this.$swal("Error!", "Balance amount cannot exceed available balance.", "warning");
         return;
       }
@@ -2043,7 +2044,7 @@ var render = function render() {
     attrs: {
       type: "number",
       min: "0",
-      max: _vm.customerCurrentBalance,
+      max: Math.max(0, _vm.customerCurrentBalance),
       step: "any",
       placeholder: "0"
     },
@@ -2059,7 +2060,7 @@ var render = function render() {
         return _vm.$forceUpdate();
       }
     }
-  }), _vm._v(" "), _vm.formData.balance_amount > _vm.customerCurrentBalance ? _c("small", {
+  }), _vm._v(" "), _vm.formData.balance_amount > Math.max(0, _vm.customerCurrentBalance) ? _c("small", {
     staticStyle: {
       color: "#dc3545",
       "margin-top": "4px",

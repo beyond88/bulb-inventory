@@ -144,7 +144,8 @@ class ProductImport implements ToCollection, WithHeadingRow
                 'stock' => $rowArray['stock'] ?? 0,
                 'created_by' => auth()->id(),
             ]);
-            $defaultWarehouse = Warehouse::where('is_default', 1)->first();
+            $defaultWarehouse = Warehouse::where('is_default', 1)->first()
+                ?? Warehouse::where('status', Warehouse::STATUS_ACTIVE)->first();
             if ($defaultWarehouse) {
                 $stock = [
                     "is_variant" => "0",
@@ -159,7 +160,6 @@ class ProductImport implements ToCollection, WithHeadingRow
                             "adjust_type" => null
                         ]
                     ],
-                    "supplier_id" => "1"
                 ];
                 $this->productStockService->normalStockUpdate($stock, $product->id);
             } else {

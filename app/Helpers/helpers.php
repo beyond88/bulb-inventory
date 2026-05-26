@@ -689,7 +689,7 @@ if (!function_exists('check_db_and_table_exist')) {
     function check_db_and_table_exist()
     {
         try {
-            if (DB::connection()->getPdo() && DB::connection()->getDatabaseName() && Schema::hasTable('products')) {
+            if (DB::connection()->getPdo() && DB::connection()->getDatabaseName() && Schema::hasTable('ic_products')) {
 
                 return true;
             }

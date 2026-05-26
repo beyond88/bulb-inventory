@@ -271,8 +271,6 @@ class ReportServices
 
         $totalAssetQty = $totalPurchaseQty - $totalSaleQty;
 
-        dd($saleItemQty, $saleItemPrice, $purchaseItemQty, $purchaseItemPrice, $saleItemPurchasePrice, $itemProfit, $totalAssetQty, $totalProfit);
-
         return [
             'total_sale_qty' => $totalSaleQty,
             'total_purchase_qty' => $totalPurchaseQty,

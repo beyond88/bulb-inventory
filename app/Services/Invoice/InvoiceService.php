@@ -969,54 +969,91 @@ class InvoiceService extends BaseService
         $invoice = $this->get($invoice_id);
         if (!$invoice) abort(404);
 
-        $invoice->last_paid = $data['last_paid'];
-        $invoice->payment_type = $data['payment_type'];
+        $cashAmount    = floatval($data['cash_amount']    ?? 0);
+        $bankAmount    = floatval($data['bank_amount']    ?? 0);
+        $balanceAmount = floatval($data['balance_amount'] ?? 0);
+        $totalPaid     = $cashAmount + $bankAmount + $balanceAmount;
 
-        if ($data['payment_type'] == $this->model::PAYMENT_TYPE_CASH || $data['payment_type'] == $this->model::PAYMENT_TYPE_BANK) {
-            $invoice->total_paid = $invoice->total_paid + $data['last_paid'];
-            $invoice->bank_info = $data['bank_info'] ?? null;
+        if ($totalPaid <= 0) return false;
 
-            if ($invoice->total_paid >= $invoice->total) {
-                $invoice->status = $this->model::STATUS_PAID;
-            } else {
-                $invoice->status = $this->model::STATUS_PARTIALLY_PAID;
-            }
-        } else {
-            $invoice->status = $this->model::STATUS_PENDING;
+        $paymentRef  = $invoice->invoice_no ?? $invoice->id;
+        $paymentDate = Carbon::now()->format('Y-m-d H:i:s');
+
+        // Determine combined payment_type label
+        $types = array_filter([
+            $cashAmount    > 0 ? $this->model::PAYMENT_TYPE_CASH    : null,
+            $bankAmount    > 0 ? $this->model::PAYMENT_TYPE_BANK    : null,
+            $balanceAmount > 0 ? $this->model::PAYMENT_TYPE_BALANCE : null,
+        ]);
+        $paymentType = count($types) === 1
+            ? reset($types)
+            : $this->model::PAYMENT_TYPE_COMBINED;
+
+        $invoice->last_paid    = $totalPaid;
+        $invoice->payment_type = $paymentType;
+        $invoice->total_paid   = $invoice->total_paid + $totalPaid;
+        if (isset($data['bank_info'])) {
+            $invoice->bank_info = $data['bank_info'];
         }
 
+        if ($invoice->total_paid >= $invoice->total) {
+            $invoice->status = $this->model::STATUS_PAID;
+        } else {
+            $invoice->status = $this->model::STATUS_PARTIALLY_PAID;
+        }
         $invoice->save();
 
-        if ($data['payment_type'] == $this->model::PAYMENT_TYPE_CASH || $data['payment_type'] == $this->model::PAYMENT_TYPE_BANK || $data['payment_type'] == $this->model::PAYMENT_TYPE_ONLINE) {
-            // Store payment
-            $payment = new InvoicePayment();
-            $payment->fill([
-                'invoice_id' => $invoice->id,
-                'date' => Carbon::parse(Carbon::now())->format('Y-m-d H:i:s'),
-                'payment_type' => $invoice->payment_type,
-                'amount' => $invoice->last_paid,
-                'bank_info' => $data['bank_info'] ?? [],
-                'created_by' => Auth::id()
+        // ── Cash payment record ───────────────────────────────────────────
+        if ($cashAmount > 0) {
+            InvoicePayment::create([
+                'invoice_id'   => $invoice->id,
+                'customer_id'  => $invoice->customer_id,
+                'date'         => $paymentDate,
+                'payment_type' => $this->model::PAYMENT_TYPE_CASH,
+                'amount'       => $cashAmount,
+                'created_by'   => Auth::id(),
             ]);
-            $payment->save();
+            $cashAccount = \App\Models\Account::where('type', 'cash')->where('is_active', true)->first();
+            if ($cashAccount) {
+                $cashAccount->recordInvoicePayment($cashAmount, $invoice->id, 'Cash Payment: ' . $paymentRef);
+            }
+        }
 
-            // Record payment in account
-            if ($invoice->last_paid > 0) {
-                if ($invoice->payment_type == $this->model::PAYMENT_TYPE_CASH) {
-                    // For cash payments, find cash account and add balance
-                    $cashAccount = \App\Models\Account::where('type', 'cash')->where('is_active', true)->first();
-                    if ($cashAccount) {
-                        $cashAccount->recordInvoicePayment((float)$invoice->last_paid, $invoice->id, 'Invoice Payment: ' . ($invoice->invoice_no ?? $invoice->id));
-                    }
-                } elseif ($invoice->payment_type == $this->model::PAYMENT_TYPE_BANK || $invoice->payment_type == $this->model::PAYMENT_TYPE_ONLINE) {
-                    // For bank/online payments, use selected account
-                    $accountId = $data['bank_info']['bank_name'] ?? null;
-                    if ($accountId) {
-                        $account = \App\Models\Account::find($accountId);
-                        if ($account) {
-                            $account->recordInvoicePayment((float)$invoice->last_paid, $invoice->id, 'Invoice Payment: ' . ($invoice->invoice_no ?? $invoice->id));
-                        }
-                    }
+        // ── Bank payment record ───────────────────────────────────────────
+        if ($bankAmount > 0) {
+            $bankInfo  = $data['bank_info'] ?? [];
+            $accountId = $bankInfo['bank_name'] ?? null;
+            InvoicePayment::create([
+                'invoice_id'   => $invoice->id,
+                'customer_id'  => $invoice->customer_id,
+                'date'         => $paymentDate,
+                'payment_type' => $this->model::PAYMENT_TYPE_BANK,
+                'amount'       => $bankAmount,
+                'bank_info'    => $bankInfo,
+                'created_by'   => Auth::id(),
+            ]);
+            if ($accountId) {
+                $bankAcc = \App\Models\Account::find($accountId);
+                if ($bankAcc) {
+                    $bankAcc->recordInvoicePayment($bankAmount, $invoice->id, 'Bank Payment: ' . $paymentRef);
+                }
+            }
+        }
+
+        // ── Balance payment record + deduct from customer ─────────────────
+        if ($balanceAmount > 0) {
+            InvoicePayment::create([
+                'invoice_id'   => $invoice->id,
+                'customer_id'  => $invoice->customer_id,
+                'date'         => $paymentDate,
+                'payment_type' => $this->model::PAYMENT_TYPE_BALANCE,
+                'amount'       => $balanceAmount,
+                'created_by'   => Auth::id(),
+            ]);
+            if ($invoice->customer_id) {
+                $customer = \App\Models\Customer::find($invoice->customer_id);
+                if ($customer) {
+                    $customer->decrement('opening_balance', $balanceAmount);
                 }
             }
         }
@@ -1058,12 +1095,14 @@ class InvoiceService extends BaseService
                     }
 
                     $productStock = $this->product->newQuery()->where('id', $item['product_id'])->first();
-                    $productStock->update([
-                        'stock' => $productStock->stock - $item['quantity']
-                    ]);
+                    if ($productStock) {
+                        $productStock->update([
+                            'stock' => max(0, $productStock->stock - $item['quantity'])
+                        ]);
 
-                    $this->deductSubProductStocks($productStock, $stock?->warehouse_id, $item['quantity'], $id);
-                    $this->deductCartonStock($productStock, $stock?->warehouse_id, $item['quantity'], $id);
+                        $this->deductSubProductStocks($productStock, $stock?->warehouse_id, $item['quantity'], $id);
+                        $this->deductCartonStock($productStock, $stock?->warehouse_id, $item['quantity'], $id);
+                    }
 
                     $wooStores = getConnectedWooCommerceStores();
                     if($wooStores->isNotEmpty())
@@ -1181,9 +1220,11 @@ class InvoiceService extends BaseService
                     }
 
                     $productStock = $this->product->newQuery()->where('id', $item['product_id'])->first();
-                    $productStock->update([
-                        'stock' => $productStock->stock + $itemTableQuantity
-                    ]);
+                    if ($productStock) {
+                        $productStock->update([
+                            'stock' => $productStock->stock + $itemTableQuantity
+                        ]);
+                    }
                 }
             }
         }

@@ -119,7 +119,7 @@ class PurchaseServices extends BaseService
      */
     private function purchaseNumber($supplier_id): string
     {
-        return $supplier_id . date('His') . rand(3, 4);
+        return $supplier_id . date('ymdHis') . rand(1000, 9999);
     }
 
     /**

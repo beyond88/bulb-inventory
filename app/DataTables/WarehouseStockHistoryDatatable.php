@@ -80,7 +80,7 @@ class WarehouseStockHistoryDatatable extends DataTable
                 if ($item->action_from === \App\Models\ProductStockHistory::ACTION_FROM_TRANSFER_OUT && $item->from_id) {
                     $transfer = \App\Models\WarehouseTransfer::with('toWarehouse')->find($item->from_id);
                     if ($transfer?->toWarehouse) {
-                        $url  = route('warehouses.show-storage-store-and-out', $transfer->to_warehouse_id);
+                        $url  = route('admin.warehouses.show-storage-store-and-out', $transfer->to_warehouse_id);
                         $name = $transfer->toWarehouse->name;
                         return '<a href="' . $url . '" class="badge badge-danger" title="Transferred to: ' . $name . '">'
                             . $label . ' → ' . $name . '</a>';
@@ -91,7 +91,7 @@ class WarehouseStockHistoryDatatable extends DataTable
                 if ($item->action_from === \App\Models\ProductStockHistory::ACTION_FROM_TRANSFER_IN && $item->from_id) {
                     $transfer = \App\Models\WarehouseTransfer::with('fromWarehouse')->find($item->from_id);
                     if ($transfer?->fromWarehouse) {
-                        $url  = route('warehouses.show-storage-store-and-out', $transfer->from_warehouse_id);
+                        $url  = route('admin.warehouses.show-storage-store-and-out', $transfer->from_warehouse_id);
                         $name = $transfer->fromWarehouse->name;
                         return '<a href="' . $url . '" class="badge badge-success" title="Received from: ' . $name . '">'
                             . $label . ' ← ' . $name . '</a>';

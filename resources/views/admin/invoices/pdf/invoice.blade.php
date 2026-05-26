@@ -149,7 +149,7 @@
             $carton  = $item->product?->carton;
             $qpc     = $carton ? (int)$carton->qty_per_carton : 0;
             $ctr     = ($qpc > 0) ? floor($item->quantity / $qpc) : '';
-            $pc      = ($qpc > 0) ? $qpc : $item->quantity;
+            $pc      = $item->quantity;
             $total   = $item->quantity;
         @endphp
         <tr @if($item->is_free) class="free-row" @endif>

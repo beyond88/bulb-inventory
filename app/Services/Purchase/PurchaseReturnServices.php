@@ -5,8 +5,10 @@ namespace App\Services\Purchase;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\ProductStock;
+use App\Models\ProductStockHistory;
 use App\Services\BaseService;
 use App\Models\PurchaseReturn;
+use App\Traits\ProductStockHistoryTrait;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +17,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PurchaseReturnServices extends BaseService
 {
+    use ProductStockHistoryTrait;
+
     protected $product_stock, $product;
 
     /**
@@ -46,13 +50,10 @@ class PurchaseReturnServices extends BaseService
             'product_stock_id' => 'required',
             'total' => 'required|numeric',
             'product_id.*' => 'required|exists:products,id',
-            'return_quantity.*' => 'nullable|numeric|lte:receive_quantity.*',
+            'return_quantity.*' => 'nullable|numeric|min:0',
 
             'return_price.*' => 'nullable|numeric',
             'return_sub_total.*' => 'nullable|numeric'
-        ],
-        [
-            'return_quantity.*.lte' => 'The return quantity must be less than or equal to the corresponding receive quantity.',
         ]);
 
 
@@ -68,12 +69,13 @@ class PurchaseReturnServices extends BaseService
      */
     public function store($request, $purchase)
     {
-
         DB::transaction(function () use ($request, $purchase) {
+            // Resolve stocks first so we can save the correct product_stock_id
+            $resolvedStocks = $this->resolveStocks($request, $purchase);
 
             $this->storePurchaseReturn($request, $purchase)
-                ->storePurchaseReturnItem($request)
-                ->stockUpdate($request, $purchase);
+                ->storePurchaseReturnItem($request, $resolvedStocks)
+                ->stockUpdate($request, $resolvedStocks);
         });
     }
 
@@ -102,18 +104,20 @@ class PurchaseReturnServices extends BaseService
      * storePurchaseReturnItem
      *
      * @param  mixed $request
+     * @param  array $resolvedStocks  keyed by loop index → resolved ProductStock
      * @return PurchaseReturnServices
      */
-    private function storePurchaseReturnItem($request): PurchaseReturnServices
+    private function storePurchaseReturnItem($request, array $resolvedStocks): PurchaseReturnServices
     {
         if (isset($request->product_id) && is_array($request->product_id)) {
             $products = [];
             foreach ($request->product_id as $key => $product_id) {
                 if ($request->return_quantity[$key]) {
+                    $stock = $resolvedStocks[$key] ?? null;
                     $products[] = [
                         'purchase_return_id' => $this->model->id,
                         'product_id' => $product_id,
-                        'product_stock_id' => $request->product_stock_id[$key],
+                        'product_stock_id' => $stock ? $stock->id : $request->product_stock_id[$key],
                         'purchase_item_id' => $request->purchase_item_id[$key],
                         'quantity' => $request->return_quantity[$key],
                         'price' => $request->return_price[$key],
@@ -131,34 +135,62 @@ class PurchaseReturnServices extends BaseService
     }
 
     /**
-     * stockUpdate
+     * resolveStocks — look up the correct ProductStock for each line item before any writes.
      *
      * @param  mixed $request
      * @param  mixed $purchase
-     * @return void
+     * @return array  index → ProductStock|null
      */
-    private function stockUpdate($request, $purchase)
+    private function resolveStocks($request, $purchase): array
     {
-        // dd($request->product_stock_id);
+        $resolved = [];
         if (isset($request->product_stock_id) && is_array($request->product_stock_id)) {
             foreach ($request->product_stock_id as $key => $product_stock_id) {
                 if ($request->return_quantity[$key]) {
-
-                    $stock = $this->getStock($product_stock_id, $purchase);
-                    // dd($stock,$product_stock_id,$purchase);
-                    if ($stock) {
-                        $stock->update([
-                            'quantity' => $stock->quantity - $request->return_quantity[$key]
+                    $stock = $this->getStock($product_stock_id, $purchase, $request->product_id[$key] ?? null);
+                    if (!$stock) {
+                        throw ValidationException::withMessages([
+                            'product_stock_id' => __('Stock record not found for product at index :index. Cannot process return.', ['index' => $key + 1]),
                         ]);
-                    }else{
-                        abort(404);
                     }
-
-                    $productStock = $this->product->newQuery()->where('id', $request->product_id[$key])->first();
-                    $productStock->update([
-                        'stock' => $productStock->stock - $request->return_quantity[$key]
-                    ]);
+                    $resolved[$key] = $stock;
                 }
+            }
+        }
+        return $resolved;
+    }
+
+    /**
+     * stockUpdate
+     *
+     * @param  mixed $request
+     * @param  array $resolvedStocks  keyed by loop index → resolved ProductStock
+     * @return void
+     */
+    private function stockUpdate($request, array $resolvedStocks): void
+    {
+        foreach ($resolvedStocks as $key => $stock) {
+            $returnQty = $request->return_quantity[$key];
+
+            $stock->update([
+                'quantity' => max(0, $stock->quantity - $returnQty)
+            ]);
+            $this->productStockHistoryCreate(
+                $stock->id,
+                $stock->warehouse_id,
+                $stock->product_id,
+                PurchaseReturn::class,
+                $this->model->id,
+                $returnQty,
+                ProductStockHistory::TYPE_OUT,
+                ProductStockHistory::ACTION_FROM_PURCHASE_RETURN
+            );
+
+            $product = $this->product->newQuery()->where('id', $request->product_id[$key])->first();
+            if ($product) {
+                $product->update([
+                    'stock' => max(0, $product->stock - $returnQty)
+                ]);
             }
         }
     }
@@ -170,24 +202,33 @@ class PurchaseReturnServices extends BaseService
      * @param  mixed $purchase
      * @return void
      */
-    public function getStock($product_stock_id, $purchase)
+    public function getStock($product_stock_id, $purchase, $product_id = null)
     {
-
-        if ($purchase->warehouse_id){
+        if ($purchase->warehouse_id) {
             $defaultWarehouse = $purchase->warehouse_id;
-        }else{
-            $defaultWarehouse = Warehouse::query()->where('is_default', true)->first();
-            if($defaultWarehouse) {
-                $defaultWarehouse = $defaultWarehouse->id;
-            }else{
+        } else {
+            $defaultWarehouse = Warehouse::query()->where('is_default', true)->value('id');
+            if (!$defaultWarehouse) {
                 throw ValidationException::withMessages(['message' => __('Select a warehouse first')]);
             }
         }
 
-        return $this->product_stock->newQuery()
+        // Primary lookup: match saved stock_id AND purchase warehouse
+        $stock = $this->product_stock->newQuery()
             ->where('id', $product_stock_id)
             ->where('warehouse_id', $defaultWarehouse)
             ->first();
+
+        // Fallback: stock_id belongs to a different warehouse (mismatch from duplicate dropdown)
+        // Find the correct row by product_id + purchase warehouse instead
+        if (!$stock && $product_id) {
+            $stock = $this->product_stock->newQuery()
+                ->where('product_id', $product_id)
+                ->where('warehouse_id', $defaultWarehouse)
+                ->first();
+        }
+
+        return $stock;
     }
     public function all(){
         return $this->model->with(['purchase.supplier', 'purchase.warehouse', 'purchaseReturnItems'])

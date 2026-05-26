@@ -461,9 +461,9 @@
                                         </span>
                                     </div>
                                     <input v-model.number="formData.balance_amount" type="number" min="0"
-                                           :max="customerCurrentBalance" step="any" placeholder="0"
+                                           :max="Math.max(0, customerCurrentBalance)" step="any" placeholder="0"
                                            style="width:100%;height:36px;border:1px solid #ced4da;border-radius:6px;padding:0 10px;font-size:.875rem;color:#495057;background:#fff;outline:none;box-sizing:border-box;" />
-                                    <small v-if="formData.balance_amount > customerCurrentBalance" style="color:#dc3545;margin-top:4px;display:block;font-size:.75rem;">
+                                    <small v-if="formData.balance_amount > Math.max(0, customerCurrentBalance)" style="color:#dc3545;margin-top:4px;display:block;font-size:.75rem;">
                                         Cannot exceed available balance.
                                     </small>
                                 </div>
@@ -1265,7 +1265,8 @@ export default {
             }
 
             // Validate balance amount does not exceed available balance
-            if (this.formData.balance_amount > this.customerCurrentBalance) {
+            const maxUsableBalance = Math.max(0, this.customerCurrentBalance);
+            if (this.formData.balance_amount > maxUsableBalance) {
                 this.$swal("Error!", "Balance amount cannot exceed available balance.", "warning");
                 return;
             }

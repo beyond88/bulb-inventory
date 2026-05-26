@@ -46,14 +46,13 @@ class PurchaseDataTable extends DataTable
                     if (auth()->user()->can('Receive Purchase')) {
                         $buttons .= '<a class="dropdown-item" href="' . route('admin.purchases.receive', $item->id) . '" title="' . __t('receive') . '"><i class="fa fa-arrow-circle-down"></i> ' . __t('receive') . ' </a>';
                     }
-                    // if ($item->status == Purchase::STATUS_CONFIRMED) {
-
-                    //     if ($item->received) {
-                    //         if (auth()->user()->can('Return Purchase')) {
-                    //             $buttons .= '<a class="dropdown-item" href="' . route('admin.purchases.return', $item->id) . '" title="' . __t('cancel') . '"><i class="fa fa-undo-alt"></i> ' . __t('return') . ' </a>';
-                    //         }
-                    //     }
-                    // }
+                    if ($item->status == Purchase::STATUS_CONFIRMED) {
+                        if ($item->received) {
+                            if (auth()->user()->can('Return Purchase')) {
+                                $buttons .= '<a class="dropdown-item" href="' . route('admin.purchases.return', $item->id) . '" title="' . __t('return') . '"><i class="fa fa-undo-alt"></i> ' . __t('return') . ' </a>';
+                            }
+                        }
+                    }
 //                    if ($item->status != Purchase::STATUS_CONFIRMED) {
 //                        if (auth()->user()->can('Confirm Purchase')) {
 //                            $buttons .= '<a class="dropdown-item" href="' . route('admin.purchases.confirm', $item->id) . '" title="' . __t('confirm') . '"><i class="fa fa-check-square"></i> ' . __t('confirm') . ' </a>';

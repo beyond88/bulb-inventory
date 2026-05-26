@@ -53,7 +53,7 @@ class StripeService
 
             return $session->url;
         }catch (\Exception $e){
-            dd($e);
+            \Illuminate\Support\Facades\Log::error('Stripe error: ' . $e->getMessage());
             return false;
         }
     }

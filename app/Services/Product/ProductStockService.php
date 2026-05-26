@@ -54,9 +54,7 @@ class ProductStockService extends BaseService
      * @return void
      */
     public function variantStockUpdate(array $data, $id)
-{
-    DB::beginTransaction();
-    try {
+    {
         $product = Product::find($id);
         $update_stock = 0;
 
@@ -64,12 +62,12 @@ class ProductStockService extends BaseService
         if (blank($old_stocks) && isset($data['supplier_id'])) {
             $this->insertPurchaseStock($data, $id);
         }
+
         logger('variantdata: ', $data);
+
         foreach ($data['warehouse_stock'] as $item) {
             if (isset($item['warehouse']) && isset($item['quantity'])) {
                 foreach ($item['quantity'] as $variationId => $qty) {
-
-                    // Find stock row by product + warehouse + variation
                     $stock = ProductStock::where('product_id', $id)
                         ->where('warehouse_id', $item['warehouse'])
                         ->where('variation_id', $variationId)
@@ -79,18 +77,14 @@ class ProductStockService extends BaseService
                         $stock = new ProductStock();
                     }
 
-                    $stock->product_id  = $id;
-                    $stock->warehouse_id = $item['warehouse'];
-                    $stock->variation_id = $variationId;
-
+                    $stock->product_id            = $id;
+                    $stock->warehouse_id          = $item['warehouse'];
+                    $stock->variation_id          = $variationId;
                     $stock->price                 = $item['price'][$variationId];
                     $stock->customer_buying_price = $item['customer_buying_price'][$variationId];
-
-                    $stock->manage_stock = $item['manage_stock'][$variationId]??false;
-                    $stock->backorders_allowed = $item['backorders_allowed'][$variationId]??false;
-
-                    // Quantity adjustment
-                    $stock->quantity = $item['adjust_type'] === "Add"
+                    $stock->manage_stock          = $item['manage_stock'][$variationId] ?? false;
+                    $stock->backorders_allowed    = $item['backorders_allowed'][$variationId] ?? false;
+                    $stock->quantity              = $item['adjust_type'] === "Add"
                         ? $item['stock'][$variationId] + $qty
                         : ($item['adjust_type'] === "Subtract"
                             ? $item['stock'][$variationId] - $qty
@@ -98,7 +92,6 @@ class ProductStockService extends BaseService
 
                     $stock->save();
 
-                    // Track stock history
                     $inOrOut = $item['adjust_type'] === "Add"
                         ? ProductStockHistory::TYPE_IN
                         : ProductStockHistory::TYPE_OUT;
@@ -120,18 +113,11 @@ class ProductStockService extends BaseService
         }
 
         $product->stock = $update_stock;
-        $product->stock_alert_quantity = $data['alert_quantity'];
+        $product->stock_alert_quantity = $data['alert_quantity'] ?: null;
         $product->save();
 
-        DB::commit();
         return true;
-
-    } catch (Throwable $th) {
-        logger($th->getMessage());
-        DB::rollBack();
-        return false;
     }
-}
 
 
     /**
@@ -143,86 +129,63 @@ class ProductStockService extends BaseService
      */
     public function normalStockUpdate(array $data, $id)
     {
-     logger('normalstockupdate');
+        logger('normalstockupdate');
 
-        DB::beginTransaction();
-        try {
-            // Product
-            $product = Product::find($id);
-            $update_stock = 0;
-            $old_stocks = $this->getProductStock($id);
-            if(blank($old_stocks) && isset($data['supplier_id'])) {
-                $this->insertPurchaseStock($data, $id);
-            }
-            // Delete old data
-//            $this->model::where('product_id', $id)->delete();
-            // Store new stock
-            foreach ($data['warehouse_stock'] as $item) {
-                logger('item',$item);
-                if (isset($item['warehouse'])) {
+        $product = Product::find($id);
+        $update_stock = 0;
+        $old_stocks = $this->getProductStock($id);
 
-                    $stock = ProductStock::where('product_id', $id)
-                        ->where('warehouse_id', $item['warehouse'])
-                        ->first();
-                    if (blank($stock)) {
-                        $stock = new ProductStock();
-                    }
-                    $stock->product_id = $id;
-                    $stock->warehouse_id = $item['warehouse'];
-
-                    $stock->backorders_allowed = $data['backorders_allowed'] ?? $stock->backorders_allowed ?? 0;
-                    $stock->manage_stock = $data['manage_stock'] ?? $stock->manage_stock ?? 0;
-
-                    $stock->price                   = $item['price'];
-                    $stock->customer_buying_price   = $item['customer_buying_price'];
-//                    $stock->sku                     = $item['sku'];
-//                    $stock->barcode                 = $item['barcode'];
-
-                    $stock->quantity = $item['adjust_type'] == "Add"
-                        ? $item['stock'] + $item['quantity']
-                        : ($item['adjust_type'] == "Subtract" ? $item['stock'] - $item['quantity'] : $item['stock']);
-
-                    $stock->save();
-                        logger(
-                'Product ID: ' . $stock->product_id .
-                ', Backorders Allowed: ' . ($data['backorders_allowed'] ?? $stock->backorders_allowed),
-                ['stock' => $stock]
-            );
-
-
-
-
-                    // Update stock
-                    $update_stock += $item['adjust_type'] == "Add"
-                        ? $item['stock'] + $item['quantity']
-                        : ($item['adjust_type'] == "Subtract" ? $item['stock'] - $item['quantity'] : $item['stock']);
-                }
-            }
-
-            $product->stock = $update_stock;
-            $product->stock_alert_quantity = $data['alert_quantity'];
-            $product->save();
-
-            $inOrOut = $item['adjust_type'] == "Add" ? ProductStockHistory::TYPE_IN : ProductStockHistory::TYPE_OUT;
-            $this->productStockHistoryCreate(
-                $stock->id,
-                $stock->warehouse_id,
-                $stock->product_id,
-                ProductStock::class,
-                $stock->product_id,
-                $stock->quantity,
-                $inOrOut,
-                ProductStockHistory::ACTION_FROM_STOCK_UPDATE
-            );
-
-            DB::commit();
-            return true;
-
-        } catch (Throwable $th) {
-            DB::rollBack();
-            logger('normal catch',[$th->getMessage()]);
-            return false;
+        if (blank($old_stocks) && isset($data['supplier_id'])) {
+            $this->insertPurchaseStock($data, $id);
         }
+
+        foreach ($data['warehouse_stock'] as $item) {
+            logger('item', $item);
+            if (isset($item['warehouse'])) {
+                $stock = ProductStock::where('product_id', $id)
+                    ->where('warehouse_id', $item['warehouse'])
+                    ->first();
+
+                if (blank($stock)) {
+                    $stock = new ProductStock();
+                }
+
+                $stock->product_id            = $id;
+                $stock->warehouse_id          = $item['warehouse'];
+                $stock->backorders_allowed    = $data['backorders_allowed'] ?? $stock->backorders_allowed ?? 0;
+                $stock->manage_stock          = $data['manage_stock'] ?? $stock->manage_stock ?? 0;
+                $stock->price                 = $item['price'];
+                $stock->customer_buying_price = $item['customer_buying_price'];
+                $stock->quantity              = $item['adjust_type'] == "Add"
+                    ? $item['stock'] + $item['quantity']
+                    : ($item['adjust_type'] == "Subtract" ? $item['stock'] - $item['quantity'] : $item['stock']);
+
+                $stock->save();
+
+                $update_stock += $stock->quantity;
+
+                $inOrOut = $item['adjust_type'] == "Add"
+                    ? ProductStockHistory::TYPE_IN
+                    : ProductStockHistory::TYPE_OUT;
+
+                $this->productStockHistoryCreate(
+                    $stock->id,
+                    $stock->warehouse_id,
+                    $stock->product_id,
+                    ProductStock::class,
+                    $stock->product_id,
+                    $stock->quantity,
+                    $inOrOut,
+                    ProductStockHistory::ACTION_FROM_STOCK_UPDATE
+                );
+            }
+        }
+
+        $product->stock = $update_stock;
+        $product->stock_alert_quantity = $data['alert_quantity'] ?: null;
+        $product->save();
+
+        return true;
     }
 protected function insertPurchaseStock($data, $productId)
 {

@@ -118,7 +118,7 @@
                                 $carton = $item->product?->carton;
                                 $qpc    = $carton ? (int)$carton->qty_per_carton : 0;
                                 $ctr    = ($qpc > 0) ? floor($item->quantity / $qpc) : '';
-                                $pc     = ($qpc > 0) ? $qpc : $item->quantity;
+                                $pc     = $item->quantity;
                             @endphp
                             <tr @if($item->is_free) style="background:#fffde7;" @endif>
                                 <td style="border:1px solid #ddd; padding:4px 6px; text-align:center;">{{ $code }}</td>

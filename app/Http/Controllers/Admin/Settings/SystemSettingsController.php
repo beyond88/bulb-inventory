@@ -36,18 +36,23 @@ class SystemSettingsController extends Controller
      */
     public function edit()
     {
-        $tzlists = DateTimeZone::listIdentifiers(DateTimeZone::ALL);
+        try {
+            $tzlists = DateTimeZone::listIdentifiers(DateTimeZone::ALL);
 
-        $settings = [];
-        $raw_settings = SystemSettings::all();
-        $roles = Role::query()->pluck('name', 'id');
+            $settings = [];
+            $raw_settings = SystemSettings::all();
+            $roles = Role::query()->pluck('name', 'id');
 
-        foreach ($raw_settings as $s) {
-            $settings[$s->settings_key] = $s->settings_value;
+            foreach ($raw_settings as $s) {
+                $settings[$s->settings_key] = $s->settings_value;
+            }
+
+            set_page_meta('System Settings');
+            return view('admin.system_settings.edit', compact('settings', 'roles', 'tzlists'));
+        } catch (\Throwable $th) {
+            \Log::error('SystemSettings edit error: ' . $th->getMessage() . ' in ' . $th->getFile() . ':' . $th->getLine());
+            throw $th;
         }
-
-        set_page_meta('System Settings');
-        return view('admin.system_settings.edit', compact('settings', 'roles', 'tzlists'));
     }
 
     /**
@@ -58,8 +63,7 @@ class SystemSettingsController extends Controller
      */
     public function update(Request $request)
     {
-        // dd($request->all());
-
+        try {
         $data = $request->except('_token');
 
 
@@ -87,7 +91,7 @@ class SystemSettingsController extends Controller
 
             $settings->settings_key = $key;
             $value = isset($data[$key]) ? $data[$key] : null;
-            $settings->settings_value = (is_array($value) || is_object($value)) ? $value : (($value !== null && $value !== '') ? $value : new \stdClass());
+            $settings->settings_value = (is_array($value) || is_object($value)) ? $value : (($value !== null && $value !== '') ? $value : []);
             $settings->save();
 
         }
@@ -106,6 +110,10 @@ class SystemSettingsController extends Controller
 
         flash('System settings updated successfully')->success();
         return redirect()->back();
+        } catch (\Throwable $th) {
+            \Log::error('SystemSettings update error: ' . $th->getMessage() . ' in ' . $th->getFile() . ':' . $th->getLine());
+            throw $th;
+        }
     }
 
 

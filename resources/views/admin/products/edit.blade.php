@@ -524,7 +524,7 @@ $(document).ready(function () {
             minimumInputLength: 1,
             ajax: {
                 url: function (params) {
-                    return '/admin/products/name-sku/search/' + encodeURIComponent(params.term) + '?exclude={{ $product->id }}';
+                    return '/admin/app/api/products/name-sku/search/' + encodeURIComponent(params.term) + '?exclude={{ $product->id }}&require_stock=0';
                 },
                 dataType: 'json',
                 delay: 300,
@@ -553,7 +553,7 @@ $(document).ready(function () {
         minimumInputLength: 1,
         ajax: {
             url: function (params) {
-                return '/admin/products/name-sku/search/' + encodeURIComponent(params.term) + '?exclude={{ $product->id }}';
+                return '/admin/app/api/products/name-sku/search/' + encodeURIComponent(params.term) + '?exclude={{ $product->id }}&require_stock=0';
             },
             dataType: 'json',
             delay: 300,

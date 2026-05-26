@@ -46,11 +46,7 @@ Route::get('send-event', function(){
 
 Route::middleware('isInstalled')->group(function () {
     Route::get('/', function () {
-        if (check_db_and_table_exist()) {
-            return redirect('/admin/login');
-        } else {
-            return redirect()->route('install.initialize');
-        }
+        return redirect('/admin/login');
     });
 
 

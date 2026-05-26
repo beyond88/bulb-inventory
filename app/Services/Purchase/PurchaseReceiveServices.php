@@ -8,8 +8,10 @@ use App\Models\Platform;
 use App\Models\Warehouse;
 use App\Traits\SetModel;
 use App\Models\ProductStock;
+use App\Models\ProductStockHistory;
 use App\Services\BaseService;
 use App\Models\PurchaseReceive;
+use App\Traits\ProductStockHistoryTrait;
 use App\Traits\Woocommerce;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class PurchaseReceiveServices extends BaseService
 {
-    use SetModel,Woocommerce;
+    use SetModel, Woocommerce, ProductStockHistoryTrait;
 
     public $product;
     public $product_stock;
@@ -112,8 +114,11 @@ class PurchaseReceiveServices extends BaseService
 
             $purchase->update(['received' => true]);
 
+            // Resolve the correct stock rows before any writes so we save accurate ids
+            $resolvedStocks = $this->resolveNonBatchStocks($request, $purchase);
+
             $this->storePurchaseReceive($request, $purchase->id)
-                ->storePurchaseReceiveItem($request)
+                ->storePurchaseReceiveItem($request, $resolvedStocks)
                 ->stockUpdate($request, $purchase);
         });
         $wooStores = getConnectedWooCommerceStores();
@@ -164,23 +169,50 @@ class PurchaseReceiveServices extends BaseService
     }
 
     /**
+     * resolveNonBatchStocks — look up the correct ProductStock for non-batch line items.
+     * Batch products create a new stock row during stockUpdate, so we skip them here.
+     *
+     * @param  mixed $request
+     * @param  mixed $purchase
+     * @return array  index → ProductStock|null
+     */
+    private function resolveNonBatchStocks($request, $purchase): array
+    {
+        $resolved = [];
+        if (isset($request->product_stock_id) && is_array($request->product_stock_id)) {
+            foreach ($request->product_stock_id as $key => $product_stock_id) {
+                $receiveQty = $request->receive_quantity[$key] ?? 0;
+                if ($receiveQty > 0) {
+                    $product = Product::find($request->product_id[$key]);
+                    if ($product && !$product->is_batch_product) {
+                        $resolved[$key] = $this->getProductStock($product_stock_id, $purchase, $request->product_id[$key] ?? null);
+                    }
+                }
+            }
+        }
+        return $resolved;
+    }
+
+    /**
      * storePurchaseReceiveItem
      *
      * @param  mixed $request
+     * @param  array $resolvedStocks  keyed by loop index → resolved ProductStock|null
      * @return PurchaseReceiveServices
      */
-    private function storePurchaseReceiveItem($request): PurchaseReceiveServices
+    private function storePurchaseReceiveItem($request, array $resolvedStocks = []): PurchaseReceiveServices
     {
         if (isset($request->purchase_item_id) && is_array($request->purchase_item_id)) {
             foreach ($request->purchase_item_id as $key => $purchase_item_id) {
                 if ($request->receive_quantity[$key] > 0) {
+                    $resolvedStock = $resolvedStocks[$key] ?? null;
                     $this->model
                         ->purchaseItemReceives()
                         ->create([
                             'purchase_receive_id' => $this->model->id,
                             'purchase_item_id' => $purchase_item_id,
                             'product_id' => $request->product_id[$key],
-                            'product_stock_id' => $request->product_stock_id[$key],
+                            'product_stock_id' => $resolvedStock ? $resolvedStock->id : $request->product_stock_id[$key],
                             'quantity' => $request->receive_quantity[$key],
                             'price' => $request->receive_price[$key],
                             'sub_total' => $request->receive_sub_total[$key],
@@ -216,7 +248,7 @@ class PurchaseReceiveServices extends BaseService
 
                     if ($product->is_batch_product) {
                         // Create new record for each batch
-                        $this->product_stock->create([
+                        $batchStock = $this->product_stock->create([
                             'product_id'    => $product->id,
                             'warehouse_id'  => $w_id,
                             'batch'         => $request->batch[$key] ?? null,
@@ -225,22 +257,43 @@ class PurchaseReceiveServices extends BaseService
                             'created_by'    => auth()->id(),
                             'updated_by'    => auth()->id(),
                         ]);
+                        $this->productStockHistoryCreate(
+                            $batchStock->id, $w_id, $product->id,
+                            PurchaseReceive::class, $this->model->id,
+                            $receiveQty,
+                            ProductStockHistory::TYPE_IN,
+                            ProductStockHistory::ACTION_FROM_PURCHASE_RECEIVE
+                        );
                     } else {
-                        $stock = $this->getProductStock($product_stock_id, $purchase);
+                        $stock = $this->getProductStock($product_stock_id, $purchase, $request->product_id[$key] ?? null);
 
                         if ($stock) {
                             $stock->update([
                                 'quantity' => $stock->quantity + $receiveQty,
                             ]);
+                            $this->productStockHistoryCreate(
+                                $stock->id, $stock->warehouse_id, $stock->product_id,
+                                PurchaseReceive::class, $this->model->id,
+                                $receiveQty,
+                                ProductStockHistory::TYPE_IN,
+                                ProductStockHistory::ACTION_FROM_PURCHASE_RECEIVE
+                            );
                         } else {
                             if ($product->is_variant == 0) {
-                                $this->product_stock->create([
+                                $newStock = $this->product_stock->create([
                                     'product_id'   => $product->id,
                                     'warehouse_id' => $w_id,
                                     'quantity'     => $receiveQty,
                                     'created_by'   => auth()->id(),
                                     'updated_by'   => auth()->id(),
                                 ]);
+                                $this->productStockHistoryCreate(
+                                    $newStock->id, $w_id, $product->id,
+                                    PurchaseReceive::class, $this->model->id,
+                                    $receiveQty,
+                                    ProductStockHistory::TYPE_IN,
+                                    ProductStockHistory::ACTION_FROM_PURCHASE_RECEIVE
+                                );
                             } else {
                                 foreach ($product->allStock as $p_stock) {
                                     $this->product_stock->create([
@@ -255,6 +308,11 @@ class PurchaseReceiveServices extends BaseService
 
                                 $old_stock = ProductStock::find($product_stock_id);
 
+                                if (!$old_stock) {
+                                    // stock_id from form doesn't exist; skip variant stock update
+                                    continue;
+                                }
+
                                 $stock = $this->product_stock->where([
                                     'warehouse_id'      => $w_id,
                                     'product_id'        => $product->id,
@@ -265,6 +323,15 @@ class PurchaseReceiveServices extends BaseService
                                 $stock?->update([
                                     'quantity' => $receiveQty,
                                 ]);
+                                if ($stock) {
+                                    $this->productStockHistoryCreate(
+                                        $stock->id, $stock->warehouse_id, $stock->product_id,
+                                        PurchaseReceive::class, $this->model->id,
+                                        $receiveQty,
+                                        ProductStockHistory::TYPE_IN,
+                                        ProductStockHistory::ACTION_FROM_PURCHASE_RECEIVE
+                                    );
+                                }
                             }
                         }
                     }
@@ -287,23 +354,33 @@ class PurchaseReceiveServices extends BaseService
      * @param  mixed $purchase
      * @return void
      */
-    private function getProductStock($product_stock_id, $purchase)
+    private function getProductStock($product_stock_id, $purchase, $product_id = null)
     {
-        if ($purchase->warehouse_id){
+        if ($purchase->warehouse_id) {
             $defaultWarehouse = $purchase->warehouse_id;
-        }else{
-            $defaultWarehouse = Warehouse::query()->where('is_default', true)->first();
-            if($defaultWarehouse) {
-                $defaultWarehouse = $defaultWarehouse->id;
-            }else{
+        } else {
+            $defaultWarehouse = Warehouse::query()->where('is_default', true)->value('id');
+            if (!$defaultWarehouse) {
                 throw ValidationException::withMessages(['message' => __('Select a warehouse first')]);
             }
         }
-        return $this->product_stock->newQuery()
+
+        // Primary lookup: match saved stock_id AND purchase warehouse
+        $stock = $this->product_stock->newQuery()
             ->where('id', $product_stock_id)
             ->where('warehouse_id', $defaultWarehouse)
             ->first();
 
+        // Fallback: stock_id belongs to a different warehouse (mismatch from duplicate dropdown)
+        // Find the correct row by product_id + purchase warehouse instead
+        if (!$stock && $product_id) {
+            $stock = $this->product_stock->newQuery()
+                ->where('product_id', $product_id)
+                ->where('warehouse_id', $defaultWarehouse)
+                ->first();
+        }
+
+        return $stock;
     }
     public function all(){
         return $this->model

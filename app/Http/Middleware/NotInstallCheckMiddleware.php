@@ -18,22 +18,6 @@ class NotInstallCheckMiddleware
      */
     public function handle(Request $request, Closure $next)
     {
-//        try {
-//            DB::connection()->getPdo();
-//        } catch (\Exception $e) {
-//
-//            return response()->view('install.index');
-//        }
-
-        if (check_db_and_table_exist() && Schema::hasTable('system_settings') && Schema::hasTable('users') && isInstalled()) {
-            return redirect('/');
-        }else{
-            if (\Route::current()->getName() == 'install.finalize') {
-                return $next($request);
-            }else{
-                return response()->view('install.index');
-            }
-        }
-        return $next($request);
+        return redirect('/');
     }
 }

@@ -678,7 +678,7 @@
                                         <div class="form-group">
                                             <label>{{ __('custom.api_key') }}</label>
                                             <input type="text" name="api_key" class="form-control"
-                                                value="{{ $settings['api_key'] ?? '' }}">
+                                                value="{{ is_array($settings['api_key'] ?? null) ? '' : ($settings['api_key'] ?? '') }}">
                                         </div>
                                     </div>
                                 </div>

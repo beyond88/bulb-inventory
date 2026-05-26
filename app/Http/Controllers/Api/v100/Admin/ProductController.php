@@ -151,29 +151,31 @@ class ProductController extends Controller
         if(isset($data['attribute_data']) && is_string($data['attribute_data'])){
             $data['attribute_data'] = json_decode($data['attribute_data'], true);
         }
+        $defaultWarehouse = Warehouse::where('is_default', 1)->first()
+            ?? Warehouse::where('status', Warehouse::STATUS_ACTIVE)->first();
+
+        if (!$defaultWarehouse) {
+            return $this->responseWithError(__('custom.default_warehouse_not_found'));
+        }
+
         try {
-            $storedProduct = $this->productService->createOrUpdate($data);
+            $storedProduct = DB::transaction(function () use ($data, $defaultWarehouse) {
+                $product = $this->productService->createOrUpdate($data);
 
-            if ($storedProduct) {
-                $defaultWarehouse = Warehouse::where('is_default', 1)->first();
-
-                if ($defaultWarehouse) {
-                    if ($data['is_variant']) {
-                        $this->createVariantStock($storedProduct->id,$defaultWarehouse->id);
-                    } else {
-                        $this->createNormalStock($storedProduct->id, $defaultWarehouse->id);
-                    }
+                if ($data['is_variant']) {
+                    $this->createVariantStock($product->id, $defaultWarehouse->id);
+                } else {
+                    $this->createNormalStock($product->id, $defaultWarehouse->id);
                 }
 
-              return $this->responseWithSuccess(__('custom.product_created_successfully'),new ProductResource($storedProduct));
+                return $product;
+            });
 
-            } else {
-               return $this->responseWithError(__('custom.product_create_failed'));
+            return $this->responseWithSuccess(__('custom.product_created_successfully'), new ProductResource($storedProduct));
 
-            }
-        } catch(\Exception $e){
+        } catch (\Throwable $e) {
             logger($e);
-           return $this->responseWithError('Something went wrong',$e->getMessage());
+            return $this->responseWithError(__('custom.product_create_failed'), $e->getMessage());
         }
     }
 
@@ -208,7 +210,6 @@ class ProductController extends Controller
             "is_variant" => "1",
             "alert_quantity" => "",
             "warehouse_stock" => $warehouse_stock,
-            "supplier_id" => "1"
         ], $productId);
     }
 
@@ -228,7 +229,6 @@ class ProductController extends Controller
                     "manage_stock" => true
                 ]
             ],
-            "supplier_id" => "1"
         ], $productId);
     }
     public function update(ProductRequest $request, $id)
@@ -454,7 +454,8 @@ class ProductController extends Controller
 
     public function productSearchByNameSku($q)
     {
-        $products = $this->productService->getProductByNameSku($q, '*', ['warehouseStockQty']);
+        $requireStock = request()->query('require_stock', '1') !== '0';
+        $products = $this->productService->getProductByNameSku($q, '*', ['warehouseStockQty'], null, $requireStock);
         return $this->responseWithSuccess('Success', $products);
     }
 

@@ -955,7 +955,12 @@ trait Woocommerce
     public function storeOrUpdateProduct($api_product, int $platform_id, $credential)
     {
         logger('store or update called');
-        $defaultWarehouse = Warehouse::where('is_default', 1)->first();
+        $defaultWarehouse = Warehouse::where('is_default', 1)->first()
+            ?? Warehouse::where('status', Warehouse::STATUS_ACTIVE)->first();
+
+        if (!$defaultWarehouse) {
+            throw new \RuntimeException('Cannot sync WooCommerce product: no warehouse found. Please create and set a default warehouse first.');
+        }
 
         // Get or create "Uncategorized" category
         $defaultCategory = ProductCategory::firstOrCreate(
@@ -1019,9 +1024,7 @@ trait Woocommerce
             );
 
 
-            if ($defaultWarehouse) {
-                $this->createNormalStock($productModel->id, $defaultWarehouse->id, $api_product);
-            }
+            $this->createNormalStock($productModel->id, $defaultWarehouse->id, $api_product);
             return $productModel;
         }
 
@@ -1204,9 +1207,7 @@ trait Woocommerce
             // ]);
 
             // Create variant stock
-            if ($defaultWarehouse) {
-                $this->createVariantStock($productModel->id, $variationFlags, $defaultWarehouse->id);
-            }
+            $this->createVariantStock($productModel->id, $variationFlags, $defaultWarehouse->id);
             return $productModel;
         }
     }
@@ -1331,7 +1332,6 @@ trait Woocommerce
                     "adjust_type" => null
                 ]
             ],
-            "supplier_id" => "1"
         ], $productId);
     }
 
@@ -1419,7 +1419,6 @@ trait Woocommerce
             "is_variant" => "1",
             "alert_quantity" => "",
             "warehouse_stock" => $warehouse_stock,
-            "supplier_id" => "1"
         ], $productId);
     }
 

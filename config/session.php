@@ -168,7 +168,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE',true),
+    'secure' => env('SESSION_SECURE_COOKIE', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -194,12 +194,12 @@ return [
     |
     | Supported: "lax", "strict", "none", null
     |
-
-    | For codecanyon you have to use 'same_site' => 'none',
-    | 'secure' => env('SESSION_SECURE_COOKIE',true),
-
+    | For HTTPS production deployments set in .env:
+    |   SESSION_SECURE_COOKIE=true
+    |   SESSION_SAME_SITE=none
+    |
     */
 
-    'same_site' => 'none',
+    'same_site' => env('SESSION_SAME_SITE', 'lax'),
 
 ];
